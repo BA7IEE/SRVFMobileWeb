@@ -71,9 +71,9 @@ function share() {
   <div class="page">
     <page-state :loading="loading" :error="error" @retry="load"
       ><template v-if="data">
-        <section class="detail-hero">
-          <div class="panel-heading">
-            <span class="section-label">{{ data.activity.type }}</span><status-badge>{{
+        <section class="detail-hero" aria-labelledby="activity-detail-title">
+          <div class="detail-kicker">
+            <span class="detail-type">{{ data.activity.type }}</span><status-badge>{{
               {
                 published: '已发布',
                 open: '开放报名',
@@ -83,24 +83,36 @@ function share() {
               }[data.activity.phase]
             }}</status-badge>
           </div>
-          <h1>{{ data.activity.title }}</h1>
-          <p>{{ data.activity.summary }}</p>
-          <div class="stack muted">
-            <p>
-              活动时间：{{ beijing(data.activity.startAt) }} 至 {{ beijing(data.activity.endAt) }}
-            </p>
-            <p>活动地点：{{ data.activity.location }}</p>
-          </div>
+          <h1 id="activity-detail-title">{{ data.activity.title }}</h1>
+          <p class="hero-summary">{{ data.activity.summary }}</p>
+          <dl class="hero-facts">
+            <div>
+              <dt>时间</dt>
+              <dd>{{ beijing(data.activity.startAt) }} 至 {{ beijing(data.activity.endAt) }}</dd>
+            </div>
+            <div>
+              <dt>地点</dt>
+              <dd>{{ data.activity.location }}</dd>
+            </div>
+          </dl>
         </section>
         <p v-if="data.activity.historical" class="notice">
           普通活动详情受限，当前展示本人历史安全摘要。活动结束不等于已完成正式认定。
         </p>
-        <registration-result v-if="data.result" :result="data.result" links />
-        <section class="panel">
-          <h2>场次与岗位</h2>
+        <registration-result
+          v-if="data.result"
+          class="registration-relation"
+          :result="data.result"
+          links
+        />
+        <section class="panel schedule-panel">
+          <div class="section-heading">
+            <span class="section-label">时间安排</span>
+            <h2>场次与岗位</h2>
+          </div>
           <div v-for="s in data.activity.sessions" :key="s.id" class="session-row">
             <h3>{{ s.name }}</h3>
-            <p class="muted">场次时间：{{ beijing(s.startAt) }} 至 {{ beijing(s.endAt) }}</p>
+            <p class="muted session-time">{{ beijing(s.startAt) }} 至 {{ beijing(s.endAt) }}</p>
             <router-link
               v-if="
                 h5 &&
@@ -113,7 +125,7 @@ function share() {
               >查看本场次考勤</router-link
             >
             <p v-if="s.location" class="muted">场次地点：{{ s.location }}</p>
-            <p>
+            <p class="session-positions">
               {{
                 s.positions.length ? s.positions.map((x) => x.name).join('、') : '本场次不分岗位'
               }}
@@ -121,12 +133,15 @@ function share() {
           </div>
         </section>
         <insurance-requirement-card :eligibility="data.insurance" :activity-id="id" />
-        <section class="panel">
-          <h2>参与要求</h2>
+        <section class="panel requirements-panel">
+          <div class="section-heading">
+            <span class="section-label">参加前确认</span>
+            <h2>参与要求</h2>
+          </div>
           <p class="long-text">{{ data.activity.description }}</p>
           <button class="text-button" @click="share">查看本站分享链接</button>
         </section>
-        <div class="action-bar">
+        <div class="action-bar detail-actions">
           <p v-if="actionError" class="error action-hint" role="alert">{{ actionError }}</p>
           <p v-if="data.activity.registration.state !== 'allowed'" class="notice action-hint">
             {{ data.activity.registration.reason }}

@@ -120,9 +120,14 @@ onUnmounted(() => {
 });
 </script>
 <template>
-  <section class="panel">
-    <h2>{{ label }}</h2>
-    <p class="help">先进入本页，再点击扫一扫。解码不代表凭证已通过业务核验，不会打开码中的网址。</p>
+  <section class="panel scanner-panel">
+    <div class="scanner-copy">
+      <span class="section-label">扫码核验</span>
+      <h2>{{ label }}</h2>
+      <p class="help">
+        先进入本页，再点击扫一扫。解码不代表凭证已通过业务核验，不会打开码中的网址。
+      </p>
+    </div>
     <video
       ref="video"
       playsinline
@@ -130,25 +135,31 @@ onUnmounted(() => {
       :hidden="state !== 'scanning'"
       aria-label="本地相机画面"
     ></video>
-    <p v-if="state === 'requesting'" role="status">
+    <p v-if="state === 'requesting'" role="status" class="scan-waiting">
       等待相机授权，可随时取消。未选择授权时不会自动提交。
     </p>
-    <van-button
-      type="primary"
-      :disabled="disabled || state === 'requesting' || state === 'scanning'"
-      @click="start"
-      >扫一扫 / 测试相机</van-button
-    ><van-button v-if="state === 'requesting' || state === 'scanning'" plain @click="stop"
-      >停止并关闭相机</van-button
-    ><label class="field"
-      >识别本地二维码图片<input
-        type="file"
-        accept="image/*"
-        :disabled="disabled"
-        @change="file" /></label
-    ><van-button v-if="demoCode" plain :disabled="disabled" @click="recognized(demoCode!())"
-      >使用预置演示码</van-button
-    >
+    <div class="scan-primary-row">
+      <van-button
+        type="primary"
+        class="scan-primary"
+        :disabled="disabled || state === 'requesting' || state === 'scanning'"
+        @click="start"
+        >扫一扫 / 测试相机</van-button
+      ><van-button v-if="state === 'requesting' || state === 'scanning'" plain @click="stop"
+        >停止并关闭相机</van-button
+      >
+    </div>
+    <div class="scan-secondary">
+      <label class="field"
+        >识别本地二维码图片<input
+          type="file"
+          accept="image/*"
+          :disabled="disabled"
+          @change="file" /></label
+      ><van-button v-if="demoCode" plain :disabled="disabled" @click="recognized(demoCode!())"
+        >使用预置演示码</van-button
+      >
+    </div>
     <p v-if="error" role="alert" class="error">{{ error }}</p>
     <p class="safety-note">
       无设备权限时请联系现场考勤负责人核验。电脑图片识别不能代替手机微信实测。

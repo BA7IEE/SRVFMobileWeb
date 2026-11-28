@@ -303,60 +303,89 @@ onUnmounted(() => {
               mock ? '只填写合成演示资料。' : ''
             }}场次选择保留在当前会话；敏感答案与本地附件刷新后需重新填写。
           </p>
-          <van-form class="panel" novalidate :show-error-message="false" @submit="submit"
-            ><h2>选择场次与岗位</h2>
-            <p v-if="data.form.qualification?.result !== 'pass'" class="notice">
-              {{ qualificationMessage(data.form.qualification) }}
-            </p>
-            <div
-              id="registration-sessions"
-              tabindex="-1"
-              :aria-invalid="Boolean(errors.sessions)"
-              :aria-describedby="errors.sessions ? 'registration-sessions-error' : undefined"
-            >
-              <session-position-selector
-                v-model="preferences"
-                :sessions="data.form.sessions"
-                @update:model-value="edited"
-              />
-              <p
-                v-if="errors.sessions"
-                id="registration-sessions-error"
-                role="alert"
-                class="field-error"
-              >
-                {{ errors.sessions }}
+          <van-form
+            class="registration-form"
+            novalidate
+            :show-error-message="false"
+            @submit="submit"
+            ><section class="panel form-section">
+              <div class="form-section-heading">
+                <span class="step-index" aria-hidden="true">1</span>
+                <div>
+                  <h2>选择场次与岗位</h2>
+                  <p class="help">先确认能到场的场次，再按意愿顺序选择岗位。</p>
+                </div>
+              </div>
+              <p v-if="data.form.qualification?.result !== 'pass'" class="notice">
+                {{ qualificationMessage(data.form.qualification) }}
               </p>
-            </div>
-            <h2>报名信息</h2>
-            <dynamic-questions
-              :model-value="answers"
-              :questions="data.form.questions"
-              :errors="errors"
-              @update:model-value="updateAnswers"
-            />
-            <div v-if="errorMessage" role="alert" class="error-box">
+              <div
+                id="registration-sessions"
+                tabindex="-1"
+                :aria-invalid="Boolean(errors.sessions)"
+                :aria-describedby="errors.sessions ? 'registration-sessions-error' : undefined"
+              >
+                <session-position-selector
+                  v-model="preferences"
+                  :sessions="data.form.sessions"
+                  @update:model-value="edited"
+                />
+                <p
+                  v-if="errors.sessions"
+                  id="registration-sessions-error"
+                  role="alert"
+                  class="field-error"
+                >
+                  {{ errors.sessions }}
+                </p>
+              </div>
+            </section>
+            <section class="panel form-section">
+              <div class="form-section-heading">
+                <span class="step-index" aria-hidden="true">2</span>
+                <div>
+                  <h2>报名信息</h2>
+                  <p class="help">只填写本次活动需要的信息；必填项会在提交前逐项核对。</p>
+                </div>
+              </div>
+              <dynamic-questions
+                :model-value="answers"
+                :questions="data.form.questions"
+                :errors="errors"
+                @update:model-value="updateAnswers"
+              />
+            </section>
+            <div v-if="errorMessage" role="alert" class="error-box form-error">
               <p>{{ errorMessage }}</p>
               <van-button v-if="unknown" plain :loading="busy" @click="query"
                 >查询原报名结果</van-button
               ><van-button v-else-if="rejectedForm" plain @click="load">刷新定义并核对</van-button>
             </div>
-            <section v-if="summary.length" class="stack" aria-label="报名摘要">
-              <h3>本次报名摘要</h3>
-              <p v-for="(line, index) in summary" :key="index" class="long-text">{{ line }}</p>
-              <p class="help">提交表示已收到报名，各场次结果需另行查看。</p>
+            <section v-if="summary.length" class="panel form-summary" aria-label="报名摘要">
+              <div class="form-section-heading">
+                <span class="step-index" aria-hidden="true">3</span>
+                <div>
+                  <h3>本次报名摘要</h3>
+                  <p class="help">提交表示已收到报名，各场次结果需另行查看。</p>
+                </div>
+              </div>
+              <p v-for="(line, index) in summary" :key="index" class="long-text summary-lines">
+                {{ line }}
+              </p>
             </section>
-            <van-button
-              native-type="submit"
-              type="primary"
-              block
-              :disabled="!canSubmit"
-              :loading="busy"
-              >核对并提交报名</van-button
-            >
-            <p v-if="!canSubmit && !busy && !unknown && !rejectedForm" class="help">
-              报名条件尚未满足，请先核对活动和保险。
-            </p>
+            <div class="action-bar form-action-bar">
+              <p v-if="!canSubmit && !busy && !unknown && !rejectedForm" class="help action-hint">
+                报名条件尚未满足，请先核对活动和保险。
+              </p>
+              <van-button
+                native-type="submit"
+                type="primary"
+                block
+                :disabled="!canSubmit"
+                :loading="busy"
+                >核对并提交报名</van-button
+              >
+            </div>
           </van-form></template
         >
       </template></page-state

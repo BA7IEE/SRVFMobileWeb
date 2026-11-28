@@ -82,9 +82,10 @@ onMounted(() => void load());
       empty-text="暂无通知"
       @retry="load()"
     >
-      <section class="panel">
-        <button v-for="item in items" :key="item.id" class="text-button" @click="open(item.id)">
-          {{ item.pinned ? '置顶 · ' : '' }}{{ item.title }} · {{ item.read ? '已读' : '未读' }}
+      <section class="panel notice-list">
+        <button v-for="item in items" :key="item.id" class="notice-row" @click="open(item.id)">
+          <span class="notice-title">{{ item.pinned ? '置顶 · ' : '' }}{{ item.title }}</span>
+          <span class="notice-meta">{{ item.read ? '已读' : '未读' }}</span>
         </button>
       </section>
     </page-state>

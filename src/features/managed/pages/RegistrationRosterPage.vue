@@ -73,7 +73,7 @@ onMounted(() => void load());
                     ? 'error'
                     : 'neutral'
             "
-            >{{ labels[row.status] ?? '未知状态' }}</status-badge
+            >{{ labels[row.status] ?? '状态待确认' }}</status-badge
           >
         </div>
       </section>
