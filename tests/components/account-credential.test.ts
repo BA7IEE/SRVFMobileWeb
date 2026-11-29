@@ -38,7 +38,7 @@ it('成员码读取失败有可重试反馈，并阻止连续点击', async () =
     .mockRejectedValueOnce(fail('network', '演示读取失败'))
     .mockResolvedValueOnce('synthetic-member');
   const w = mount(AccountPage, options);
-  const button = w.findAll('button').find((x) => x.text() === '本人成员码')!;
+  const button = w.findAll('button').find((x) => x.text() === '出示成员码')!;
   await button.trigger('click');
   await flushPromises();
   expect(w.get('[role="alert"]').text()).toContain('演示读取失败');
@@ -59,7 +59,7 @@ it.each([cleanupDevices, cleanupSession])(
         }),
     );
     const w = mount(AccountPage, options);
-    const button = w.findAll('button').find((x) => x.text() === '本人成员码')!;
+    const button = w.findAll('button').find((x) => x.text() === '出示成员码')!;
     await button.trigger('click');
     await button.trigger('click');
     expect(context.getMemberCredential).toHaveBeenCalledTimes(1);

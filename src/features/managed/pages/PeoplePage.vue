@@ -104,7 +104,7 @@ async function execute(code?: string) {
   receipt.value = undefined;
   try {
     await access.confirm({
-      title: `确认${snapshot.action === 'check_in' ? '代签' : '代退'}（演示）`,
+      title: `确认${snapshot.action === 'check_in' ? '代签' : '代退'}${demoSuffix}`,
       message: `活动：${data.value?.activity.title}\n场次：${data.value?.activity.sessions.find((s) => s.id === snapshot.sessionId)?.name}\n人员：${target.label}\n参与身份：${target.identityId}\n原因：${snapshot.reason || '现场扫描核验'}\n不产生正式时长或贡献。`,
     });
   } catch {
@@ -148,6 +148,7 @@ async function execute(code?: string) {
 const example = __MOCK__
   ? () => getData().controls!.scanExample(id, sessionId.value, 'member')
   : undefined;
+const demoSuffix = __MOCK__ ? '（演示）' : '';
 </script>
 <template>
   <div class="page">
@@ -159,7 +160,7 @@ const example = __MOCK__
     />
     <page-state v-else :loading="loading" :error="error" @retry="load"
       ><template v-if="data"
-        ><h1>人员核验与异常</h1>
+        ><h1 class="visually-hidden">人员核验与异常</h1>
         <p>{{ data.activity.title }}</p>
         <p class="muted">职责：本活动现场考勤</p>
         <section class="panel">
@@ -186,7 +187,7 @@ const example = __MOCK__
           </p>
           <div v-for="p in visible" :key="p.identityId" class="session-row">
             <strong>{{ p.label }}</strong>
-            <p>{{ p.present ? '当前在场（演示）' : '当前不在场' }}</p>
+            <p>{{ p.present ? `当前在场${demoSuffix}` : '当前不在场' }}</p>
             <p v-if="p.note" class="muted">{{ p.note }}</p>
           </div>
           <p class="safety-note">
@@ -231,7 +232,7 @@ const example = __MOCK__
         <button class="text-button" :disabled="busy" @click="load">重新读取本场次名单</button>
         <p v-if="message" role="alert" class="error-box">{{ message }}</p>
         <section v-if="receipt" role="status" class="panel">
-          <h2>现场操作已记录（演示）</h2>
+          <h2>现场操作已记录{{ demoSuffix }}</h2>
           <p>{{ receiptTarget }}</p>
           <p>{{ receipt.message }}</p>
         </section></template

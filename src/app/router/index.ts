@@ -137,7 +137,7 @@ export const router = createRouter({
       path: '/privacy',
       name: 'privacy',
       component: () => import('../../shared/components/PrivacyPage.vue'),
-      meta: { title: '演示隐私说明', public: true },
+      meta: { title: __MOCK__ ? '演示隐私说明' : '隐私说明', public: true },
     },
     ...(__MOCK__
       ? [

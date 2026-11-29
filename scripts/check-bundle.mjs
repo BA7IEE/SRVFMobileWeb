@@ -35,13 +35,18 @@ for (const dir of ['dist', 'dist-mock', 'dist-h5']) {
       'AUTH-01',
       '打开演示场景面板',
       'mock-assets',
+      '满足演示条件',
+      '演示结论仅用于流程演练',
     ])
       assert.ok(!text.includes(forbidden), `ordinary bundle leaked: ${forbidden}`);
+    if (dir === 'dist-h5')
+      assert.ok(!text.includes('演示'), 'official H5 bundle leaked demo copy (演示)');
     assert.ok(text.includes('服务尚未接通'));
     assert.equal(text.includes('/api/auth/v1/h5/'), dir === 'dist-h5');
   } else {
     assert.ok(text.includes('SRVF-DEMO:'));
     assert.ok(text.includes('演示模式'));
+    assert.ok(text.includes('满足演示条件'), 'mock bundle lost demo insurance label');
   }
   assert.ok(
     gzip - scannerGzip < 350 * 1024,

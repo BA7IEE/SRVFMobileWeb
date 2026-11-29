@@ -31,12 +31,14 @@ onMounted(() => void load());
 
 <template>
   <div class="page">
-    <h1>我负责的活动</h1>
+    <h1 class="visually-hidden">我负责的活动</h1>
     <page-state
       :loading="loading"
       :error="error"
       :empty="!data?.items.length"
-      empty-text="当前没有可管理的活动"
+      empty-text="当前没有你负责的活动"
+      empty-hint="被指派为活动负责人后，活动会显示在这里。"
+      empty-icon="manager-o"
       @retry="load"
     >
       <section v-for="row in data?.items" :key="row.activityId" class="panel managed-card">

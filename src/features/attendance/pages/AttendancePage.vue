@@ -15,6 +15,9 @@ import CredentialPopup from '../../../shared/components/CredentialPopup.vue';
 import { onSessionCleanup, onBackgroundCleanup } from '../../../shared/storage';
 const route = useRoute();
 const mock = __MOCK__;
+const demoSuffix = __MOCK__ ? '（演示）' : '';
+const demoEmpty = __MOCK__ ? '尚无演示现场记录' : '';
+const credentialNote = __MOCK__ ? '请仅交给本活动现场负责人核验，这是本地合成凭证。' : '';
 const id = String(route.params.activityId);
 const sessionId = String(route.params.sessionId);
 const { data, loading, error, load } = useResource(async () => {
@@ -115,7 +118,7 @@ async function scan(credential: string) {
   const action = snapshot.state.next;
   try {
     await showConfirmDialog({
-      title: `确认本场次${actionName.value}${mock ? '（演示）' : ''}`,
+      title: `确认本场次${actionName.value}${demoSuffix}`,
       message: `${snapshot.activity.title}\n${snapshot.session.name ?? '场次名称暂不可读'}\n不会产生正式时长或贡献。`,
     });
   } catch {
@@ -198,7 +201,7 @@ const example = __MOCK__
         <section class="panel attendance-status" :data-present="data.state.present">
           <span class="section-label">当前状态</span>
           <h2>
-            {{ data.state.present ? (mock ? '当前在场（演示）' : '当前在场') : '当前不在场' }}
+            {{ data.state.present ? `当前在场${demoSuffix}` : '当前不在场' }}
           </h2>
           <p v-if="!data.state.present" class="muted">
             {{
@@ -207,7 +210,7 @@ const example = __MOCK__
                 : data.state.hasHistory === null
                   ? '历史服务段暂无法确认'
                   : mock
-                    ? '尚无演示现场记录'
+                    ? demoEmpty
                     : '尚无现场记录'
             }}
           </p>
@@ -247,14 +250,12 @@ const example = __MOCK__
         </p>
         <p v-if="message" role="alert" class="error-box">{{ message }}</p>
         <div v-if="receipt" class="panel receipt-panel" role="status">
-          <h2>
-            {{ receipt.action === 'check_in' ? '签到' : '签退' }}已记录{{ mock ? '（演示）' : '' }}
-          </h2>
+          <h2>{{ receipt.action === 'check_in' ? '签到' : '签退' }}已记录{{ demoSuffix }}</h2>
           <p>{{ receipt.message }}</p>
           <p class="muted">{{ beijing(receipt.at) }}</p>
         </div>
         <button class="text-button member-code-link" :disabled="memberLoading" @click="member">
-          出示本人成员码
+          出示成员码
         </button>
         <p class="safety-note">
           本页不生成正式时长或贡献；权限、二维码、位置与时间窗仍需真实服务端验收。
@@ -263,11 +264,9 @@ const example = __MOCK__
           v-model:show="show"
           :payload="memberCode"
           :official="!mock"
-          title="本人成员码"
+          title="我的成员码"
           :description="
-            mock
-              ? '请仅交给本活动现场负责人核验，这是本地合成凭证。'
-              : '请只交给本场负责人核验，不要转发截图。'
+            mock ? credentialNote : '请只交给本场负责人核验，不要转发截图。'
           " /></template
     ></page-state>
   </div>

@@ -21,6 +21,27 @@ const errors = computed(() =>
   submitted.value ? loginErrors(account.value, password.value) : { account: '', password: '' },
 );
 const mock = __MOCK__;
+const copy = __MOCK__
+  ? {
+      notice: '仅演示账号，请勿输入真实密码。此处不连接真实认证服务。',
+      account: '请输入演示账号',
+      password: '请输入演示密码',
+      submit: '演示登录',
+      help: '仅可使用下方合成账号，选择后填入演示密码。正式登录方式待接线确认；本阶段不发送短信或重置真实密码。',
+      identityTitle: '选择演示身份',
+      identityHelp: '选择后填入表单，再点击演示登录。',
+      privacySuffix: '（演示稿）',
+    }
+  : {
+      notice: '',
+      account: '请输入账号',
+      password: '请输入密码',
+      submit: '登录',
+      help: '请使用队员账号和密码。如无法登录，请联系管理员。',
+      identityTitle: '',
+      identityHelp: '',
+      privacySuffix: '',
+    };
 const choices = getData().auth.getLoginOptions();
 async function submit() {
   if (composing.value || loading.value) return;
@@ -54,9 +75,7 @@ function choose(value: (typeof choices)[number]) {
       <h1 id="login-hero-title"><span>每一次行动，</span><span>从这里开始</span></h1>
       <p class="login-subline">确认身份后，查看活动、报名与现场考勤。</p>
     </section>
-    <div v-if="mock" class="notice demo-notice">
-      仅演示账号，请勿输入真实密码。此处不连接真实认证服务。
-    </div>
+    <div v-if="mock" class="notice demo-notice">{{ copy.notice }}</div>
     <section class="panel login-panel" aria-labelledby="login-title">
       <div class="login-panel-heading">
         <h2 id="login-title">登录队员端</h2>
@@ -72,7 +91,7 @@ function choose(value: (typeof choices)[number]) {
           label="账号"
           name="account"
           autocomplete="off"
-          :placeholder="mock ? '请输入演示账号' : '请输入账号'"
+          :placeholder="copy.account"
           :error-message="errors.account"
           :show-error-message="true"
         /><van-field
@@ -81,7 +100,7 @@ function choose(value: (typeof choices)[number]) {
           name="password"
           autocomplete="off"
           :type="showPassword ? 'text' : 'password'"
-          :placeholder="mock ? '请输入演示密码' : '请输入密码'"
+          :placeholder="copy.password"
           :error-message="errors.password"
           :show-error-message="true"
         /><label class="check-label"
@@ -94,16 +113,14 @@ function choose(value: (typeof choices)[number]) {
           block
           :loading="loading"
           :disabled="loading"
-          >{{ mock ? '演示登录' : '登录' }}</van-button
+          >{{ copy.submit }}</van-button
         ></van-form
       ><button
         class="text-button login-help"
         @click="
           showDialog({
             title: '登录帮助',
-            message: !mock
-              ? '请使用队员账号和密码。如无法登录，请联系管理员。'
-              : '仅可使用下方合成账号，选择后填入演示密码。正式登录方式待接线确认；本阶段不发送短信或重置真实密码。',
+            message: copy.help,
           })
         "
       >
@@ -113,8 +130,8 @@ function choose(value: (typeof choices)[number]) {
     <section v-if="choices.length" class="panel demo-identity-panel">
       <div class="panel-heading demo-identity-heading">
         <div>
-          <h2>选择演示身份</h2>
-          <p class="help">选择后填入表单，再点击演示登录。</p>
+          <h2>{{ copy.identityTitle }}</h2>
+          <p class="help">{{ copy.identityHelp }}</p>
         </div>
         <span class="demo-password">密码 {{ choices[0]?.password }}</span>
       </div>
@@ -131,7 +148,7 @@ function choose(value: (typeof choices)[number]) {
       </div>
     </section>
     <router-link to="/privacy" class="text-button login-privacy"
-      >协议与隐私说明{{ mock ? '（演示稿）' : '' }}</router-link
+      >协议与隐私说明{{ copy.privacySuffix }}</router-link
     >
   </div>
 </template>

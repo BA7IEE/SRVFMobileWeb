@@ -6,10 +6,10 @@ test('R2 启动身份读取首次失败，点击重新确认身份后恢复业�
   await scenario(page, 'AUTH-RESTORE-ONCE');
   await page.reload();
   await expect(page.getByRole('heading', { name: '暂时无法确认身份' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: '一起行动', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '活动', exact: true, level: 1 })).toHaveCount(0);
   await page.getByRole('button', { name: '重新确认身份', exact: true }).click();
   await expect(page).toHaveURL(/#\/activities$/);
-  await expect(page.getByRole('heading', { name: '一起行动', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '活动', exact: true, level: 1 })).toBeVisible();
   await expect(page.getByText('周末应急救护公益培训', { exact: true })).toBeVisible();
 });
 
@@ -47,7 +47,7 @@ test('R4 保险加载、空记录、服务错误、权限拒绝分别留证', as
     await scenario(page, 'INS-EMPTY');
     await expect(page.getByText('当前演示读面暂无本人统保记录。', { exact: true })).toBeVisible();
     await expect(
-      page.getByText('暂无自购登记，不等于没有队伍统保。', { exact: true }),
+      page.getByText('还没有登记自购保险。没登记自购，不代表没有队伍统保。', { exact: true }),
     ).toBeVisible();
     await expect(page.getByText('正在读取…', { exact: true })).toHaveCount(0);
     await capture('empty', ['两类记录均为空', '读取完成']);

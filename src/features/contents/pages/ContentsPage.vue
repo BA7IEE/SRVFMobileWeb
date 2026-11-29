@@ -36,17 +36,14 @@ onMounted(() => void load());
 </script>
 <template>
   <div class="page">
-    <div class="page-intro">
-      <h1>队内内容</h1>
-      <p class="muted">
-        只显示当前身份可见的已发布内容。没有阅读权限时会停在拒绝，不会当成空列表。
-      </p>
-    </div>
+    <h1 class="visually-hidden">队内内容</h1>
     <page-state
       :loading="loading && !items.length"
       :error="items.length ? undefined : error"
       :empty="loaded && !items.length"
-      empty-text="暂无可见内容"
+      empty-text="暂无可看的队内内容"
+      empty-hint="有新的队内内容发布后会出现在这里。"
+      empty-icon="description"
       @retry="load()"
     >
       <router-link

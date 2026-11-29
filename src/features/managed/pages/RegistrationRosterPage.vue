@@ -42,7 +42,7 @@ onMounted(() => void load());
 </script>
 <template>
   <div class="page">
-    <h1>报名管理</h1>
+    <h1 class="visually-hidden">报名管理</h1>
     <managed-access-denied
       v-if="denied"
       :message="denied.message"

@@ -9,25 +9,27 @@ const statuses = {
   cancelled: '报名已取消',
   waitlisted: '候补中',
 };
-const names = { confirmed: '场次通过（演示）', waitlisted: '候补中', pending: '待分配' };
+const names = {
+  confirmed: __MOCK__ ? '场次通过（演示）' : '场次通过',
+  waitlisted: '候补中',
+  pending: '待分配',
+};
+const submittedLabel = __MOCK__ ? '报名已提交（演示）' : '报名已提交';
 </script>
 <template>
   <section class="panel registration-result">
     <div class="panel-heading result-heading">
-      <div>
-        <span class="section-label">我的报名</span>
-        <h2>报名与场次结果</h2>
-      </div>
+      <h2>我的报名</h2>
       <status-badge :tone="result.status === 'cancelled' ? 'neutral' : 'pending'">{{
         result.serverStatus
           ? statuses[result.serverStatus]
           : result.status === 'cancelled'
             ? '报名已取消'
-            : '报名已提交（演示）'
+            : submittedLabel
       }}</status-badge>
     </div>
     <p v-if="result.serverStatus && !result.sessions.length" class="help">
-      报名接口未提供逐场次分配结果。
+      逐场次的安排暂不在这里显示，请留意负责人通知。
     </p>
     <div class="result-sessions">
       <div v-for="s in result.sessions" :key="s.id" class="result-session">

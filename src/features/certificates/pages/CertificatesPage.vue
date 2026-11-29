@@ -38,15 +38,14 @@ onMounted(() => void load());
 </script>
 <template>
   <div class="page">
-    <div class="page-intro">
-      <h1>我的证书</h1>
-      <p class="muted">核验状态以服务端持久结果为准，到期日为空表示长期有效。</p>
-    </div>
+    <h1 class="visually-hidden">我的证书</h1>
     <page-state
       :loading="loading && !items.length"
       :error="items.length ? undefined : error"
       :empty="loaded && !items.length"
-      empty-text="暂无证书"
+      empty-text="还没有证书"
+      empty-hint="证书登记并审核后会显示在这里。"
+      empty-icon="award-o"
       @retry="load()"
     >
       <section v-for="item in items" :key="item.id" class="panel certificate-card">

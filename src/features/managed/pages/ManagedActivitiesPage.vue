@@ -13,15 +13,15 @@ onMounted(() => void load());
 </script>
 <template>
   <div class="page">
-    <div class="page-intro">
-      <h1>我负责的活动</h1>
-      <p class="muted">按本活动职责工作，无需切换管理员账号。</p>
-    </div>
+    <h1 class="visually-hidden">我负责的活动</h1>
+    <p class="page-lead">用本人账号按活动职责办理，不需要切换管理员账号。</p>
     <page-state
       :loading="loading"
       :error="error"
       :empty="!data?.length"
-      empty-text="当前没有可管理的活动"
+      empty-text="当前没有你负责的活动"
+      empty-hint="被指派为活动负责人后，活动会显示在这里。"
+      empty-icon="manager-o"
       @retry="load"
       ><section v-for="item in data" :key="item.activity.id" class="panel managed-card">
         <h2>{{ item.activity.title }}</h2>

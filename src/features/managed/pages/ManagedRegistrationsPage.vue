@@ -110,7 +110,7 @@ async function review() {
     />
     <template v-else>
       <div class="page-intro">
-        <h1>报名管理</h1>
+        <h1 class="visually-hidden">报名管理</h1>
         <p v-if="data">{{ data.activity.title }}</p>
         <p class="muted">职责：本活动报名管理</p>
       </div>

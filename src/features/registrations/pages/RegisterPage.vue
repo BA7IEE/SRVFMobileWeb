@@ -21,6 +21,7 @@ import SessionPositionSelector from '../../../shared/components/SessionPositionS
 import InsuranceRequirementCard from '../../../shared/components/InsuranceRequirementCard.vue';
 import RegistrationResult from '../../../shared/components/RegistrationResult.vue';
 const mock = __MOCK__;
+const demoFormNote = __MOCK__ ? '只填写合成演示资料。' : '';
 const auth = useAuth();
 const id = String(useRoute().params.activityId);
 const actorId = auth.member?.id;
@@ -299,9 +300,7 @@ onUnmounted(() => {
         <template v-else
           ><insurance-requirement-card :eligibility="data.insurance" :activity-id="id" />
           <p class="notice">
-            {{
-              mock ? '只填写合成演示资料。' : ''
-            }}场次选择保留在当前会话；敏感答案与本地附件刷新后需重新填写。
+            {{ demoFormNote }}场次选择保留在当前会话；敏感答案与本地附件刷新后需重新填写。
           </p>
           <van-form
             class="registration-form"
@@ -380,6 +379,7 @@ onUnmounted(() => {
               <van-button
                 native-type="submit"
                 type="primary"
+                class="signal-action"
                 block
                 :disabled="!canSubmit"
                 :loading="busy"

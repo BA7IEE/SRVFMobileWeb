@@ -1,12 +1,25 @@
 <script setup lang="ts">
-import { Button as VanButton, Icon as VanIcon, Loading as VanLoading } from 'vant';
+import { Button as VanButton, Icon as VanIcon } from 'vant';
 import type { AppError } from '../../data/models';
-defineProps<{ loading?: boolean; error?: AppError; empty?: boolean; emptyText?: string }>();
+defineProps<{
+  loading?: boolean;
+  error?: AppError;
+  empty?: boolean;
+  emptyText?: string;
+  emptyHint?: string;
+  emptyIcon?: string;
+  skeletonRows?: number;
+}>();
 defineEmits<{ retry: [] }>();
 </script>
 <template>
-  <div v-if="loading" class="panel empty-state" role="status">
-    <van-loading vertical>正在读取…</van-loading>
+  <div v-if="loading" class="skeleton-stack" role="status" aria-live="polite">
+    <span class="visually-hidden">正在读取…</span>
+    <div v-for="n in skeletonRows ?? 2" :key="n" class="panel skeleton-card" aria-hidden="true">
+      <span class="skeleton-line" data-size="title" />
+      <span class="skeleton-line" />
+      <span class="skeleton-line" data-size="short" />
+    </div>
   </div>
   <div v-else-if="error" class="panel state-error" :data-kind="error.kind" role="alert">
     <van-icon
@@ -26,9 +39,9 @@ defineEmits<{ retry: [] }>();
     }}</van-button>
   </div>
   <div v-else-if="empty" class="panel empty-state">
-    <van-icon name="notes-o" aria-hidden="true" />
+    <van-icon :name="emptyIcon ?? 'notes-o'" aria-hidden="true" />
     <h2>{{ emptyText ?? '暂无记录' }}</h2>
-    <p class="muted">可调整筛选，或稍后再来查看。</p>
+    <p v-if="emptyHint" class="muted">{{ emptyHint }}</p>
     <slot name="empty" />
   </div>
   <slot v-else />
