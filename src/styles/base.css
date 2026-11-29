@@ -1197,15 +1197,6 @@ h2 {
   position: relative;
   flex-shrink: 0;
 }
-.brand-sigil::after {
-  content: '';
-  position: absolute;
-  right: 6px;
-  bottom: 5px;
-  width: 7px;
-  height: 1.5px;
-  background: var(--srvf-red-bright);
-}
 .brand-wordmark {
   color: var(--srvf-fg-default);
   font-size: 17px;
@@ -1382,6 +1373,9 @@ h2 {
 .text-button {
   color: var(--srvf-navy);
   font-weight: 650;
+}
+.text-button.danger-button {
+  color: var(--srvf-accent-critical);
 }
 .pill-filter button {
   min-width: 52px;
@@ -1903,4 +1897,10 @@ h2 {
 .status-badge[data-tone='pending'],
 .status-badge[data-tone='error'] {
   color: var(--srvf-fg-default);
+}
+@media (max-height: 640px) {
+  .van-form > .form-action-bar {
+    position: static;
+    box-shadow: none;
+  }
 }

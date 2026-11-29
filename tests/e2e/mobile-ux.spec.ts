@@ -141,6 +141,26 @@ for (const width of [320, 375, 390, 430]) {
   });
 }
 
+test('报名表键盘等价短视口：操作栏回到文档流，不遮挡当前输入', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 420 });
+  await login(page, 'demo_a', '/activities/act-position/register');
+  const field = page.getByLabel('相关经验与需要说明的事项', { exact: false });
+  await field.focus();
+  await field.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  const bar = page.locator('.form-action-bar');
+  await expect(bar).toHaveCSS('position', 'static');
+  await expect(field).toBeInViewport({ ratio: 1 });
+  const overlap = await page.evaluate(() => {
+    const input = document.querySelector('textarea')?.getBoundingClientRect();
+    const action = document.querySelector('.form-action-bar')?.getBoundingClientRect();
+    if (!input || !action) return false;
+    return input.bottom > action.top && input.top < action.bottom;
+  });
+  expect(overlap).toBe(false);
+  await page.setViewportSize({ width: 390, height: 812 });
+  await expect(bar).toHaveCSS('position', 'sticky');
+});
+
 test('演示控制在顶栏，矮屏弹层页尾可达，关闭后导航与焦点可用', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await login(page, 'demo_a', '/my');

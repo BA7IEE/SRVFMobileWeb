@@ -157,15 +157,6 @@ function choose(value: (typeof choices)[number]) {
   letter-spacing: 0.08em;
   position: relative;
 }
-.login-crest::after {
-  content: '';
-  position: absolute;
-  right: 10px;
-  bottom: 9px;
-  width: 12px;
-  height: 2px;
-  background: var(--srvf-red-bright);
-}
 .login-kicker {
   margin-top: var(--srvf-space-xs);
   color: var(--srvf-fg-muted);
