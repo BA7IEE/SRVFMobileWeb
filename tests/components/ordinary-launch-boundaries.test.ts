@@ -220,7 +220,7 @@ describe('普通活动报名页', () => {
       error: Boolean(wrapper.get('[role=alert]').text()),
       selected: wrapper.get<HTMLInputElement>('fieldset input').element.checked,
       writes: writes(t).length,
-      falseSuccess: wrapper.text().includes('报名与场次结果'),
+      falseSuccess: wrapper.find('.registration-result').exists(),
     };
     await submit();
     const commands = writes(t);
@@ -471,7 +471,7 @@ describe('普通活动手工录取页', () => {
     const locked = findButton('录取')!.element.disabled;
     const notice = wrapper.get('[role=status]').text();
     const afterError = t.requests.length;
-    await click('刷新记录');
+    await click('刷新列表');
     const recovery = t.requests.slice(afterError).map((r) => r.method);
     const unlocked = !findButton('录取')!.element.disabled;
     await click('录取');
@@ -562,10 +562,10 @@ describe('普通活动手工录取页', () => {
     await click('录取');
     expect(t.requests).toHaveLength(beforeRecovery);
     expect(showConfirmDialog).toHaveBeenCalledTimes(1);
-    await click('刷新记录');
+    await click('刷新列表');
     expect(wrapper.get('[role=status]').text()).toContain('服务暂不可用');
     expect(findButton('录取')).toBeUndefined();
-    await click('刷新记录');
+    await click('刷新列表');
     const reads = t.requests.slice(beforeRecovery);
     expect(reads.map((r) => r.method)).toEqual(Array(8).fill('GET'));
     expect(reads.slice(0, 4).map((r) => r.path)).toEqual(reads.slice(4).map((r) => r.path));
@@ -597,7 +597,7 @@ describe('普通活动手工录取页', () => {
     expect(wrapper.get('[role=status]').text()).toContain('请刷新核对');
     expect(wrapper.text()).toContain('另一合成队员 · 已通过');
     const beforeRecovery = t.requests.length;
-    await click('刷新记录');
+    await click('刷新列表');
     expect(t.requests.slice(beforeRecovery).map((r) => r.method)).toEqual(Array(4).fill('GET'));
     expect(writes(t)).toHaveLength(1);
     expect(wrapper.text()).toContain('合成队员 · 已通过');
@@ -620,10 +620,10 @@ describe('普通活动手工录取页', () => {
       ...activityReads(roster('pass')),
     ]);
     await click('录取');
-    await click('刷新记录');
+    await click('刷新列表');
     expect(wrapper.get('[role=status]').text()).toContain('请刷新核对');
     expect(findButton('录取')).toBeUndefined();
-    await click('刷新记录');
+    await click('刷新列表');
     expect(writes(t)).toHaveLength(1);
     expect(wrapper.text()).toContain('合成队员 · 已通过');
     expect(findButton('录取')).toBeUndefined();
@@ -655,7 +655,7 @@ describe('手工录取后连续缺少目标报名', () => {
     await click('录取');
     expect(notices()).toContain('请刷新核对');
     const afterAdmission = t.requests.length;
-    await click('刷新记录');
+    await click('刷新列表');
     expect(t.requests.slice(afterAdmission).map((r) => r.method)).toEqual(Array(4).fill('GET'));
     expect(notices()).toContain('核对');
     expect(notices()).toContain('合成队员');
@@ -667,7 +667,7 @@ describe('手工录取后连续缺少目标报名', () => {
       expect.objectContaining({ message: expect.stringContaining('第二位队员') }),
     );
     expect(notices()).toContain('合成队员');
-    await click('刷新记录');
+    await click('刷新列表');
     expect(t.requests.slice(afterAdmission).map((r) => r.method)).toEqual(Array(8).fill('GET'));
     expect(writes(t).map((r) => r.method)).toEqual(['PATCH']);
     expect(wrapper.text()).toContain('合成队员 · 已通过');
@@ -688,13 +688,13 @@ describe('手工录取后连续缺少目标报名', () => {
       ...activityReads(roster('pass')),
     ]);
     await click('录取');
-    await click('刷新记录');
+    await click('刷新列表');
     await click('录取');
     expect(wrapper.text()).toContain('第二位队员 · 已通过');
     expect(notices()).toContain('合成队员');
     expect(notices()).toContain('核对');
     const afterOther = t.requests.length;
-    await click('刷新记录');
+    await click('刷新列表');
     expect(t.requests.slice(afterOther).map((r) => r.method)).toEqual(Array(4).fill('GET'));
     expect(notices()).not.toContain('请刷新核对');
     expect(wrapper.text()).toContain('合成队员 · 待录取');

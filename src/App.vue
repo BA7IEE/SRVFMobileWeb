@@ -15,6 +15,7 @@ const MockPanel = __MOCK__
   ? defineAsyncComponent(() => import('./devtools/ScenarioPanel.vue'))
   : undefined;
 const mock = __MOCK__;
+const mockBanner = __MOCK__ ? '演示模式 · 数据不是真实记录' : '';
 const tabs = computed(() => Boolean(route.meta.tab) && auth.ready);
 const showBack = computed(() => {
   if (route.meta.tab || route.name === 'login') return false;
@@ -78,7 +79,7 @@ onUnmounted(() => {
   <div class="app-shell" :class="{ 'has-tabs': tabs }">
     <div class="app-top">
       <div v-if="mock" class="mock-banner" role="status">
-        <span><van-icon name="info-o" /> 演示模式 · 数据不是真实记录</span>
+        <span><van-icon name="info-o" /> {{ mockBanner }}</span>
         <component :is="MockPanel" v-if="MockPanel" />
       </div>
       <header class="app-header">
@@ -86,13 +87,11 @@ onUnmounted(() => {
           <van-icon name="arrow-left" />
         </button>
         <span v-else class="brand-lockup" aria-label="SRVF 队员端">
-          <span class="brand-sigil" aria-hidden="true">SR</span>
           <span class="brand-wordmark">SRVF<span>队员端</span></span>
         </span>
         <strong v-if="!route.meta.tab && route.name !== 'login'" class="app-page-title">{{
           route.meta.title
         }}</strong>
-        <span class="header-right">{{ route.meta.tab ? '深圳公益救援队' : 'SRVF' }}</span>
       </header>
     </div>
     <p v-if="recovering" class="page-status" role="status">正在重新确认身份与页面状态…</p>

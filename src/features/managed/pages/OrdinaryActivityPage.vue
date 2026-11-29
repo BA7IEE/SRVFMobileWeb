@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
-import { Button as VanButton, showConfirmDialog } from 'vant';
+import { Button as VanButton, Icon as VanIcon, showConfirmDialog } from 'vant';
+import PageState from '../../../shared/components/PageState.vue';
 import { getData } from '../../../data';
 import type { OrdinaryActivityPort } from '../../../data/wire/ordinary-activity';
 import { appError, fail } from '../../../shared/errors';
 import { activityWorkStatus, rosterStatusLabel } from '../../../shared/labels';
+import { ACTIVITY_TYPE_GROUPS } from '../../../shared/activity-types';
 
 const port = getData().ordinaryActivities;
 type Output<K extends keyof OrdinaryActivityPort> = Awaited<ReturnType<OrdinaryActivityPort[K]>>;
@@ -32,7 +34,7 @@ const busy = ref(false),
 const form = reactive({
   title: '',
   organizationId: '',
-  activityTypeCode: 'hiking',
+  activityTypeCode: '',
   allocationModeCode: 'first_come' as 'first_come' | 'qualification_rank',
   capacity: 20,
   location: '',
@@ -236,7 +238,7 @@ onMounted(() => void reload());
 </script>
 <template>
   <div class="page">
-    <div class="page-intro"><h1>活动办理</h1></div>
+    <h1 class="visually-hidden">活动办理</h1>
     <p v-if="!port" class="notice">当前客户端未配置活动办理。</p>
     <template v-else>
       <p v-if="message" role="status" class="notice">{{ message }}</p>
@@ -250,7 +252,7 @@ onMounted(() => void reload());
       </p>
       <div class="row">
         <button class="text-button" :disabled="busy" @click="reload(currentActivityId)">
-          刷新记录
+          <van-icon name="replay" aria-hidden="true" />刷新列表
         </button>
         <button
           v-if="organizations.length"
@@ -269,7 +271,15 @@ onMounted(() => void reload());
             <option v-for="o in organizations" :key="o.id" :value="o.id">{{ o.name }}</option>
           </select></label
         >
-        <label>活动类型代码<input v-model.trim="form.activityTypeCode" required /></label>
+        <label
+          >活动类型<select v-model="form.activityTypeCode" required>
+            <option value="" disabled>请选择</option>
+            <optgroup v-for="g in ACTIVITY_TYPE_GROUPS" :key="g.code" :label="g.label">
+              <option :value="g.code">{{ g.label }}（未细分）</option>
+              <option v-for="c in g.children" :key="c.code" :value="c.code">{{ c.label }}</option>
+            </optgroup>
+          </select></label
+        >
         <label
           >录取方式<select v-model="form.allocationModeCode">
             <option value="first_come">先到先得</option>
@@ -293,9 +303,21 @@ onMounted(() => void reload());
         /></label>
         <van-button native-type="submit" type="primary" :disabled="locked">保存草稿</van-button>
       </form>
-      <section class="panel stack">
+      <page-state
+        v-if="!activities.length"
+        :loading="busy"
+        :skeleton-rows="1"
+        empty
+        empty-text="还没有你办理的活动"
+        :empty-hint="
+          organizations.length
+            ? '你发起或受托办理的活动会显示在这里。可以先创建一个活动草稿。'
+            : '你发起或受托办理的活动会显示在这里。'
+        "
+        empty-icon="todo-list-o"
+      />
+      <section v-else class="panel stack work-list">
         <h2>我办理的活动</h2>
-        <p v-if="!activities.length && !busy">暂无活动</p>
         <button
           v-for="a in activities"
           :key="a.id"

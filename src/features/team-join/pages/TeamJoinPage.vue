@@ -15,10 +15,7 @@ onMounted(() => void load());
 </script>
 <template>
   <div class="page">
-    <div class="page-intro">
-      <h1>入队进度</h1>
-      <p class="muted">没有在途申请时，服务端会返回找不到记录。这表示当前没有申请，不是故障。</p>
-    </div>
+    <h1 class="visually-hidden">入队进度</h1>
     <page-state :loading="loading" :error="error" @retry="load">
       <section v-if="data" class="panel">
         <div class="panel-heading">
@@ -37,10 +34,8 @@ onMounted(() => void load());
         </ul>
       </section>
       <section v-else class="panel empty-state">
-        <h2>当前没有在途入队申请</h2>
-        <p class="muted">
-          发起申请需要本轮开放的部门。队员端没有部门清单接口，这里不能代填部门，也不能编造申请。
-        </p>
+        <h2>目前没有进行中的入队申请</h2>
+        <p class="muted">入队申请要在本轮开放时由部门办理，这里暂时不能发起。</p>
       </section>
     </page-state>
   </div>

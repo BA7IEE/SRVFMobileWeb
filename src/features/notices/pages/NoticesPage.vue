@@ -71,15 +71,15 @@ onMounted(() => void load());
 </script>
 <template>
   <div class="page">
-    <div class="page-intro">
-      <h1>通知</h1>
-      <p class="muted">打开通知不会自动标成已读。微信订阅需要官方模板编号，这里不能代为订阅。</p>
-    </div>
+    <h1 class="visually-hidden">通知</h1>
+    <p class="page-lead">打开通知后，点「标为已读」才会记为已读。</p>
     <page-state
       :loading="loading && !items.length"
       :error="items.length ? undefined : error"
       :empty="loaded && !items.length"
       empty-text="暂无通知"
+      empty-hint="队内发布的通知会出现在这里。"
+      empty-icon="bell"
       @retry="load()"
     >
       <section class="panel notice-list">

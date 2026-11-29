@@ -118,6 +118,7 @@ onUnmounted(() => {
   document.removeEventListener('visibilitychange', visibility);
   unregister();
 });
+const demoCodeLabel = __MOCK__ ? '使用预置演示码' : '';
 </script>
 <template>
   <section class="panel scanner-panel">
@@ -141,7 +142,7 @@ onUnmounted(() => {
     <div class="scan-primary-row">
       <van-button
         type="primary"
-        class="scan-primary"
+        class="scan-primary signal-action"
         :disabled="disabled || state === 'requesting' || state === 'scanning'"
         @click="start"
         >扫一扫 / 测试相机</van-button
@@ -156,9 +157,9 @@ onUnmounted(() => {
           accept="image/*"
           :disabled="disabled"
           @change="file" /></label
-      ><van-button v-if="demoCode" plain :disabled="disabled" @click="recognized(demoCode!())"
-        >使用预置演示码</van-button
-      >
+      ><van-button v-if="demoCode" plain :disabled="disabled" @click="recognized(demoCode!())">{{
+        demoCodeLabel
+      }}</van-button>
     </div>
     <p v-if="error" role="alert" class="error">{{ error }}</p>
     <p class="safety-note">

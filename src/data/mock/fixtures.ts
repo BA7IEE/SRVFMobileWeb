@@ -126,7 +126,7 @@ export const activities: ActivityDetail[] = [
   {
     id: 'act-open',
     title: '周末应急救护公益培训',
-    type: '培训',
+    type: 'external_training',
     phase: 'open',
     startAt: session.startAt,
     endAt: session.endAt,
@@ -144,7 +144,7 @@ export const activities: ActivityDetail[] = [
   {
     id: 'act-multi',
     title: '城市山野安全联合演练',
-    type: '演练',
+    type: 'external_joint_drill',
     phase: 'open',
     startAt: '2026-11-16T01:00:00Z',
     endAt: '2026-11-17T09:00:00Z',
@@ -182,7 +182,7 @@ export const activities: ActivityDetail[] = [
   {
     id: 'act-position',
     title: '社区安全宣传志愿服务',
-    type: '服务',
+    type: 'external_promotion_department',
     phase: 'open',
     startAt: '2026-11-21T01:00:00Z',
     endAt: '2026-11-21T09:00:00Z',
@@ -209,7 +209,7 @@ export const activities: ActivityDetail[] = [
   {
     id: 'act-invite',
     title: '受邀队员专项协作训练',
-    type: '演练',
+    type: 'team_training',
     phase: 'open',
     startAt: '2026-11-22T01:00:00Z',
     endAt: '2026-11-22T04:00:00Z',
@@ -226,7 +226,7 @@ export const activities: ActivityDetail[] = [
   {
     id: 'act-closed',
     title: '夜间应急通信保障',
-    type: '服务',
+    type: 'team_activity_support',
     phase: 'closed',
     startAt: '2026-11-15T11:00:00Z',
     endAt: '2026-11-15T14:00:00Z',
@@ -243,7 +243,7 @@ export const activities: ActivityDetail[] = [
   {
     id: 'act-history',
     title: '秋季社区防灾宣传',
-    type: '服务',
+    type: 'external_lecture',
     phase: 'ended',
     startAt: '2026-10-25T01:00:00Z',
     endAt: '2026-10-25T09:00:00Z',

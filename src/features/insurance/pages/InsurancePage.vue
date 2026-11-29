@@ -13,7 +13,15 @@ import StatusBadge from '../../../shared/components/StatusBadge.vue';
 import InsuranceRequirementCard from '../../../shared/components/InsuranceRequirementCard.vue';
 const route = useRoute();
 const auth = useAuth();
-const h5 = __H5__;
+const copy = __H5__
+  ? { teamEmpty: '', teamBadge: '团队保障', policy: '保单号', save: '保存资料', warn: '' }
+  : {
+      teamEmpty: '当前演示读面暂无本人统保记录。',
+      teamBadge: '团队保障（演示）',
+      policy: '演示保单',
+      save: '保存资料（演示）',
+      warn: '请勿填写真实保单。',
+    };
 const actorId = auth.member?.id;
 const activityId =
   typeof route.query.fromActivity === 'string' && /^[a-zA-Z0-9_-]+$/.test(route.query.fromActivity)
@@ -97,7 +105,7 @@ async function save() {
     if (!active) return;
     editing.value = false;
     await load();
-    message.value = h5 ? '保险资料已保存。' : '保险资料已登记（演示），等待审核。';
+    message.value = __H5__ ? '保险资料已保存。' : '保险资料已登记（演示），等待审核。';
   } catch (e) {
     if (!active) return;
     const err = appError(e);
@@ -143,7 +151,7 @@ async function remove(record: SelfInsurance) {
   try {
     await showConfirmDialog({
       title: '删除自购保险登记？',
-      message: h5
+      message: __H5__
         ? '删除可能影响活动报名资格，确定删除这条登记？'
         : '删除可能影响本活动报名条件，确定删除这条演示记录？',
     });
@@ -176,18 +184,18 @@ onBeforeRouteLeave(async () => {
 });
 const labels = {
   pending: '待审核',
-  verified: h5 ? '已审核' : '已审核（演示）',
+  verified: __H5__ ? '已审核' : '已审核（演示）',
   rejected: '审核未通过',
 };
 </script>
 <template>
   <div class="page">
-    <div class="page-intro">
-      <h1>我的保险</h1>
-      <p class="muted">统保与自购分别查看，保障以本次活动条件为准。</p>
-    </div>
+    <h1 class="visually-hidden">我的保险</h1>
+    <p class="page-lead">
+      队伍统保和你自己登记的保险分开显示。能否报名某个活动，以活动页的保险条件为准。
+    </p>
     <p class="notice">
-      {{ h5 ? '' : '请勿填写真实保单。' }}登记不代表审核通过，不提供保险购买或自动投保。
+      {{ copy.warn }}登记后还要等审核，登记了不等于已通过。这里不能买保险，也不会自动投保。
     </p>
     <page-state :loading="loading" :error="error" @retry="load"
       ><template v-if="data">
@@ -199,12 +207,12 @@ const labels = {
         <section class="panel">
           <h2>队伍统一保险</h2>
           <p v-if="data.overview.team === null" class="muted">
-            暂无法完整确认统保情况，请联系管理员。
+            暂时查不到你的队伍统保情况，如有疑问请联系管理员。
           </p>
-          <p v-else-if="!data.overview.team.length" class="muted">当前演示读面暂无本人统保记录。</p>
+          <p v-else-if="!data.overview.team.length" class="muted">{{ copy.teamEmpty }}</p>
           <div v-for="(t, index) in data.overview.team" :key="index" class="insurance-record">
             <h3>{{ t.name }}</h3>
-            <status-badge tone="success">团队保障（演示）</status-badge>
+            <status-badge tone="success">{{ copy.teamBadge }}</status-badge>
             <p class="insurance-dates">{{ t.start }} 至 {{ t.end }}</p>
           </div>
         </section>
@@ -222,13 +230,15 @@ const labels = {
           <p v-if="data.overview.unresolvedCreate" role="alert" class="notice">
             上次登记结果待核实，原始资料未保留。请联系负责人核对，不能重复新建登记。
           </p>
-          <p v-if="!data.overview.self.length" class="muted">暂无自购登记，不等于没有队伍统保。</p>
+          <p v-if="!data.overview.self.length" class="muted">
+            还没有登记自购保险。没登记自购，不代表没有队伍统保。
+          </p>
           <div v-for="record in data.overview.self" :key="record.id" class="insurance-record">
             <h3>{{ record.insurer }}</h3>
             <status-badge :tone="record.review === 'verified' ? 'success' : 'pending'">{{
               labels[record.review]
             }}</status-badge>
-            <p class="long-text">{{ h5 ? '保单号' : '演示保单' }}：{{ record.policy }}</p>
+            <p class="long-text">{{ copy.policy }}：{{ record.policy }}</p>
             <p class="insurance-dates">{{ record.start ?? '起保日未提供' }} 至 {{ record.end }}</p>
             <div class="row">
               <button class="text-button" :disabled="busy" @click="edit(record)">修改资料</button
@@ -293,7 +303,7 @@ const labels = {
             native-type="submit"
             :loading="busy"
             :disabled="busy || conflict || unresolved"
-            >{{ h5 ? '保存资料' : '保存资料（演示）' }}</van-button
+            >{{ copy.save }}</van-button
           ></van-form
         >
         <p v-if="message && !editing" role="status" class="notice">{{ message }}</p>

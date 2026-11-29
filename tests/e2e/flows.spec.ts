@@ -43,7 +43,9 @@ test('02 保险登记待审 → 原报名草稿 → 测试审核 → 重验资�
 test('03 仅统保身份无需重复登记自购', async ({ page }) => {
   await login(page, 'demo_b', '/my/insurance');
   await expect(page.getByText('演示队伍统一保障', { exact: true })).toBeVisible();
-  await expect(page.getByText('暂无自购登记，不等于没有队伍统保。')).toBeVisible();
+  await expect(
+    page.getByText('还没有登记自购保险。没登记自购，不代表没有队伍统保。'),
+  ).toBeVisible();
   await page.goto('/#/activities/act-open/register');
   await expect(page.getByText('来自队伍统一保障，无需重复登记自购保险。')).toBeVisible();
   await registerSimple(page);

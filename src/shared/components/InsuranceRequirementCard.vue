@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import type { ActivityInsuranceEligibility } from '../../data/models';
+import { INSURANCE_COPY } from '../copy/insurance';
 import StatusBadge from './StatusBadge.vue';
 defineProps<{ eligibility?: ActivityInsuranceEligibility; activityId: string }>();
+const copy = INSURANCE_COPY;
 </script>
 <template>
   <section class="panel" aria-label="本次活动保险条件">
@@ -9,7 +11,7 @@ defineProps<{ eligibility?: ActivityInsuranceEligibility; activityId: string }>(
       <h2>本次活动保险条件</h2>
       <status-badge :tone="eligibility?.status === 'eligible' ? 'success' : 'pending'">{{
         eligibility?.status === 'eligible'
-          ? '满足演示条件'
+          ? copy.eligible
           : eligibility?.status === 'ineligible'
             ? '需处理'
             : '待确认'
@@ -24,6 +26,6 @@ defineProps<{ eligibility?: ActivityInsuranceEligibility; activityId: string }>(
       class="text-button"
       >查看保障与登记资料</router-link
     >
-    <p class="safety-note">演示结论仅用于流程演练，不代表实际承保或理赔。</p>
+    <p v-if="copy.note" class="safety-note">{{ copy.note }}</p>
   </section>
 </template>

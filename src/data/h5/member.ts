@@ -56,7 +56,7 @@ export function connectMember(ports: Ports, wire: ReturnType<typeof createWire>)
       qualification: d.qualification,
       registration: open
         ? { state: 'allowed' }
-        : { state: 'denied', reason: '当前活动暂不可公开报名' },
+        : { state: 'denied', reason: '这个活动目前没有开放报名。' },
       historical: d.phase === 'ended',
       canEdit: false,
       canCancel: false,

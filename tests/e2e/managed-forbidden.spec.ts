@@ -65,7 +65,7 @@ test('F01 已加载的现场页局部二维码读取失权，独立提示与安�
   await page.getByRole('link', { name: '返回我负责的活动', exact: true }).click();
   await expect(page).toHaveURL(/#\/managed\/activities$/);
   await expect(
-    page.getByRole('heading', { name: '当前没有可管理的活动', exact: true }),
+    page.getByRole('heading', { name: '当前没有你负责的活动', exact: true }),
   ).toBeVisible();
 });
 
@@ -142,6 +142,6 @@ test('F01 旧权限确认框遇读取失权后关闭并清资料，提示与返�
   await back.click();
   await expect(page).toHaveURL(/#\/managed\/activities$/);
   await expect(
-    page.getByRole('heading', { name: '当前没有可管理的活动', exact: true }),
+    page.getByRole('heading', { name: '当前没有你负责的活动', exact: true }),
   ).toBeVisible();
 });

@@ -120,7 +120,7 @@ async function operate(op: 'issue' | 'revoke') {
   const snapshot = { session: sessionId.value, action: action.value };
   try {
     await access.confirm({
-      title: op === 'issue' ? '生成 / 重签演示码' : '撤销本场次演示码',
+      title: op === 'issue' ? `生成 / 重签${demoWord}码` : `撤销本场次${demoWord}码`,
       message: `当前活动：${data.value.activity.title}\n场次：${data.value.activity.sessions.find((s) => s.id === snapshot.session)?.name}\n动作：${snapshot.action === 'check_in' ? '签到' : '签退'}。重签或撤销后旧码不再使用。`,
     });
   } catch {
@@ -154,6 +154,11 @@ async function operate(op: 'issue' | 'revoke') {
     }
   }
 }
+const demoWord = __MOCK__ ? '演示' : '';
+const statsNote = __MOCK__
+  ? '来自演示统计读面，非当前页人数加总。'
+  : '来自统计读面，非当前页人数加总。';
+const qrNote = __MOCK__ ? '仅使用合成演示格式，不含真实签名或真实凭证。' : '只交给本场队员扫码。';
 </script>
 <template>
   <div class="page">
@@ -185,7 +190,7 @@ async function operate(op: 'issue' | 'revoke') {
               <strong>{{ data.overview.present }}</strong><span>当前在场</span>
             </div>
           </div>
-          <p class="help">来自演示统计读面，非当前页人数加总。</p>
+          <p class="help">{{ statsNote }}</p>
         </section>
         <section class="panel">
           <h2>场次考勤码</h2>
@@ -206,7 +211,11 @@ async function operate(op: 'issue' | 'revoke') {
           </div>
           <template v-if="qr"
             ><status-badge :tone="qr.status === 'active' ? 'success' : 'error'">{{
-              qr.status === 'active' ? '有效演示码' : qr.status === 'revoked' ? '已撤销' : '已失效'
+              qr.status === 'active'
+                ? `有效${demoWord}码`
+                : qr.status === 'revoked'
+                  ? '已撤销'
+                  : '已失效'
             }}</status-badge>
             <p class="muted">第 {{ qr.version }} 版 · 有效至 {{ beijing(qr.validUntil) }}</p>
             <van-button v-if="qr.status === 'active'" plain @click="show = true"
@@ -225,7 +234,7 @@ async function operate(op: 'issue' | 'revoke') {
             :loading="busy"
             :disabled="busy || qrLoading || !!qrError || unknown"
             @click="operate('issue')"
-            >{{ qr ? '重签演示码' : '生成演示码' }}</van-button><van-button
+            >{{ qr ? `重签${demoWord}码` : `生成${demoWord}码` }}</van-button><van-button
             v-if="qr?.status === 'active'"
             plain
             :disabled="busy || qrLoading || !!qrError || unknown"
@@ -250,7 +259,7 @@ async function operate(op: 'issue' | 'revoke') {
           v-model:show="show"
           :payload="qr?.payload"
           :title="`${data.activity.sessions.find((s) => s.id === sessionId)?.name} · ${action === 'check_in' ? '签到码' : '签退码'}`"
-          description="仅使用合成演示格式，不含真实签名或真实凭证。" /></template
+          :description="qrNote" /></template
     ></page-state>
   </div>
 </template>

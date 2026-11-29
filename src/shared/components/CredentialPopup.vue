@@ -11,6 +11,8 @@ const props = defineProps<{
   official?: boolean;
 }>();
 const emit = defineEmits<{ 'update:show': [boolean] }>();
+const unofficialNotice = __MOCK__ ? '仅用于演示，不可用于真实考勤' : '此码只交给本场负责人核验。';
+const unofficialAlt = __MOCK__ ? '（演示）' : '';
 const url = ref<string>();
 const error = ref('');
 let epoch = 0;
@@ -70,11 +72,9 @@ onUnmounted(() => {
     ><section class="full-popup" role="dialog" aria-modal="true" :aria-label="title">
       <h1>{{ title }}</h1>
       <p class="notice">
-        {{
-          official ? '此码由考勤服务签发，只交给本场负责人核验。' : '仅用于演示，不可用于真实考勤'
-        }}
+        {{ official ? '此码由考勤服务签发，只交给本场负责人核验。' : unofficialNotice }}
       </p>
-      <img v-if="url" :src="url" :alt="official ? title : title + '（演示）'" class="qr-image" />
+      <img v-if="url" :src="url" :alt="official ? title : title + unofficialAlt" class="qr-image" />
       <p v-if="error" role="alert" class="error">{{ error }}</p>
       <p v-else-if="!url" role="status">正在生成二维码…</p>
       <p>{{ description }}</p>

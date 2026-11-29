@@ -69,7 +69,7 @@ onUnmounted(() => {
       ><p class="long-text">
         {{ modelValue.name }} · {{ (modelValue.size / 1024).toFixed(1) }} KiB
       </p>
-      <img v-if="preview" :src="preview" alt="本地演示附件预览" class="preview-image" /><button
+      <img v-if="preview" :src="preview" alt="附件预览" class="preview-image" /><button
         type="button"
         class="text-button danger-button"
         @click="emit('update:modelValue', undefined)"

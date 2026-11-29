@@ -27,7 +27,7 @@ test('移动导航：分页列表返回保留结果和位置，快速输入离�
   await page.getByRole('button', { name: '加载更多', exact: true }).click();
   await expect(page.locator('.activity-card')).toHaveCount(5);
   const last = page.locator('.activity-card').last();
-  const title = await last.locator('h2').innerText();
+  const title = await last.locator('h3').innerText();
   await last.scrollIntoViewIfNeeded();
   const scroll = await page.evaluate(() => scrollY);
   expect(scroll).toBeGreaterThan(200);
@@ -178,7 +178,7 @@ test('演示控制在顶栏，矮屏弹层页尾可达，关闭后导航与焦�
   await page.getByRole('tab', { name: '我的活动', exact: true }).click();
   await expect(page.getByRole('heading', { name: '我的活动', exact: true })).toBeVisible();
   await page.getByRole('tab', { name: '活动', exact: true }).click();
-  await expect(page.getByRole('heading', { name: '活动日程', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^近期活动/ })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('navigation-320-short.png'), fullPage: true });
 });
 
@@ -187,7 +187,7 @@ test('13个主页面：三种职责下等待业务内容，末条记录和主要
   await expect(page.getByRole('heading', { name: '登录队员端', exact: true })).toBeVisible();
   await clickable(page, '演示登录');
   await login(page);
-  await expect(page.getByRole('heading', { name: '活动日程', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^近期活动/ })).toBeVisible();
   await clickable(page, '加载更多');
   await page.goto('/#/activities/act-open');
   await expect(page.getByRole('heading', { name: '场次与岗位', exact: true })).toBeVisible();
@@ -203,10 +203,10 @@ test('13个主页面：三种职责下等待业务内容，末条记录和主要
     page.getByRole('heading', { name: '城市山野安全联合演练', exact: true }),
   ).toBeVisible();
   await expect(page.getByText('下一步：签到', { exact: true })).toBeVisible();
-  await clickable(page, '出示本人成员码');
+  await clickable(page, '出示成员码');
   await page.goto('/#/my/participation');
   await expect(
-    page.getByRole('heading', { name: '正式认定汇总（演示）', exact: true }),
+    page.getByRole('heading', { name: '已认定的时长与贡献（演示）', exact: true }),
   ).toBeVisible();
   const lastRecord = page.getByRole('button', { name: '查看记录说明', exact: true }).last();
   await lastRecord.scrollIntoViewIfNeeded();
@@ -219,7 +219,7 @@ test('13个主页面：三种职责下等待业务内容，末条记录和主要
   await clickable(page, '删除登记');
   await page.goto('/#/my');
   await expect(page.getByRole('heading', { name: '演示队员 A', exact: true })).toBeVisible();
-  await clickable(page, '本人成员码');
+  await clickable(page, '出示成员码');
   await switchAccount(page, 'demo_reg');
   await page.goto('/#/managed/activities');
   await expect(page.getByRole('heading', { name: '我负责的活动', exact: true })).toBeVisible();
