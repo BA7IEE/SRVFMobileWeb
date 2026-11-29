@@ -9,6 +9,7 @@ import { appError } from '../../../shared/errors';
 import type { SelfProfile } from '../../../data/models';
 import CredentialPopup from '../../../shared/components/CredentialPopup.vue';
 import { onBackgroundCleanup, onSessionCleanup } from '../../../shared/storage';
+import { decimal } from '../../../shared/time';
 const mock = __MOCK__;
 const auth = useAuth();
 const home = getData().memberHome;
@@ -16,6 +17,9 @@ const profile = ref<SelfProfile>();
 const profileNote = ref('');
 const avatarUrl = ref('');
 const unread = ref<number>();
+const insuranceSummary = ref('保险摘要读取中');
+const participationSummary = ref('参与摘要读取中');
+const certificateSummary = ref('证书摘要读取中');
 const nickname = ref('');
 const nicknameMessage = ref('');
 const nicknameTone = ref<'error' | 'success'>('error');
@@ -73,6 +77,39 @@ onMounted(() => {
       unread.value = undefined;
     },
   );
+  void getData()
+    .insurance.getMyOverview()
+    .then((overview) => {
+      const parts: string[] = [];
+      if (overview.team === null) parts.push('统保待确认');
+      else if (overview.team.length) parts.push(`统保 ${overview.team.length} 项`);
+      if (overview.self.length) parts.push(`自购 ${overview.self.length} 项`);
+      const pending = overview.self.filter((item) => item.review === 'pending').length;
+      if (pending) parts.push(`待审核 ${pending} 项`);
+      insuranceSummary.value = parts.length ? parts.join(' · ') : '暂无统保或自购登记';
+    })
+    .catch(() => {
+      insuranceSummary.value = '摘要暂不可读';
+    });
+  void getData()
+    .participation.getSummary()
+    .then((summary) => {
+      participationSummary.value =
+        summary.hours === null && summary.points === null
+          ? '正式结果待认定'
+          : `正式时长 ${decimal(summary.hours, '小时')} · 贡献 ${decimal(summary.points, '分')}`;
+    })
+    .catch(() => {
+      participationSummary.value = '摘要暂不可读';
+    });
+  void home
+    .listCertificates(1)
+    .then((page) => {
+      certificateSummary.value = page.total ? `共 ${page.total} 张证书` : '暂无证书记录';
+    })
+    .catch(() => {
+      certificateSummary.value = '摘要暂不可读';
+    });
 });
 async function saveNickname() {
   if (!home || nicknameBusy.value) return;
@@ -157,44 +194,81 @@ async function memberCode() {
 }
 </script>
 <template>
-  <div class="page">
-    <section class="panel account-summary">
-      <img v-if="avatarUrl" class="avatar avatar-photo" :src="avatarUrl" alt="" />
-      <span v-else class="avatar">{{ auth.member?.name?.slice(-1) ?? '队' }}</span>
-      <h1>{{ auth.member?.name ?? '未提供' }}</h1>
-      <p>队员编号：{{ auth.member?.number ?? '未提供' }}</p>
-      <p v-if="profile" class="muted">昵称：{{ profile.nickname ?? '未设置' }}</p>
-      <p v-else-if="profileNote" class="muted">{{ profileNote }}</p>
-      <p class="muted">{{ auth.member?.identity ?? '未提供' }}</p>
+  <div class="page account-page">
+    <section class="panel member-identity" aria-labelledby="member-name">
+      <div class="identity-layout">
+        <img v-if="avatarUrl" class="avatar avatar-photo" :src="avatarUrl" alt="" />
+        <span v-else class="avatar" aria-hidden="true">{{
+          auth.member?.name?.slice(-1) ?? '队'
+        }}</span>
+        <div class="identity-copy">
+          <span class="section-label">队员身份</span>
+          <h1 id="member-name">{{ auth.member?.name ?? '未提供' }}</h1>
+          <p class="member-number">队员编号：{{ auth.member?.number ?? '未提供' }}</p>
+          <p class="muted">{{ auth.member?.identity ?? '未提供' }}</p>
+        </div>
+      </div>
+      <div class="identity-meta">
+        <p v-if="profile">昵称：{{ profile.nickname ?? '未设置' }}</p>
+        <p v-else-if="profileNote" class="muted">{{ profileNote }}</p>
+      </div>
     </section>
-    <section class="panel account-links">
-      <router-link to="/my/insurance">我的保险</router-link
-      ><router-link to="/my/participation">参与记录</router-link
-      ><router-link v-if="home" to="/my/certificates">我的证书</router-link
-      ><router-link v-if="home" to="/my/notices"
-        >通知{{ unread === undefined ? '' : `（未读 ${unread}）` }}</router-link
-      ><router-link v-if="home" to="/my/contents">队内内容</router-link
-      ><router-link v-if="home" to="/my/team-join">入队进度</router-link
-      ><router-link v-if="auth.member?.managed && getData().ordinaryActivities" to="/managed/work"
-        >活动办理</router-link
-      ><router-link v-if="auth.member?.managed" to="/managed/activities">我负责的活动</router-link
-      ><button class="text-button" :disabled="codeBusy" @click="memberCode">
-        {{ codeBusy ? '正在读取成员码…' : '本人成员码' }}</button
-      ><button class="text-button" :aria-expanded="settings" @click="settings = !settings">
-        账户设置</button
-      ><button
-        class="text-button"
-        @click="
-          showDialog({
-            title: '使用帮助',
-            message: mock
-              ? '活动按场次报名和考勤。保险登记后需等待审核，现场操作后正式结果待认定。此版本只做合成演示，真实业务问题请联系管理员。'
-              : '活动按场次报名和考勤，现场回执与正式认定分别展示。',
-          })
-        "
-      >
-        帮助</button
-      ><router-link to="/privacy">隐私说明{{ mock ? '（演示稿）' : '' }}</router-link>
+    <nav class="panel account-section" aria-labelledby="account-records">
+      <h2 id="account-records">我的记录</h2>
+      <div class="account-links">
+        <router-link to="/my/insurance" aria-label="我的保险"
+          ><span>我的保险</span><small>{{ insuranceSummary }}</small></router-link
+        ><router-link to="/my/participation" aria-label="参与记录"
+          ><span>参与记录</span><small>{{ participationSummary }}</small></router-link
+        ><router-link v-if="home" to="/my/certificates" aria-label="我的证书"
+          ><span>我的证书</span><small>{{ certificateSummary }}</small></router-link
+        >
+      </div>
+    </nav>
+    <nav v-if="home" class="panel account-section" aria-labelledby="account-team">
+      <h2 id="account-team">队内信息</h2>
+      <div class="account-links">
+        <router-link to="/my/notices"
+          >通知{{ unread === undefined ? '' : `（未读 ${unread}）` }}</router-link
+        ><router-link to="/my/contents">队内内容</router-link
+        ><router-link to="/my/team-join">入队进度</router-link>
+      </div>
+    </nav>
+    <nav
+      v-if="auth.member?.managed"
+      class="panel account-section"
+      aria-labelledby="account-managed"
+    >
+      <h2 id="account-managed">负责工作</h2>
+      <div class="account-links">
+        <router-link v-if="getData().ordinaryActivities" to="/managed/work">活动办理</router-link
+        ><router-link to="/managed/activities">我负责的活动</router-link>
+      </div>
+    </nav>
+    <section class="panel account-section" aria-labelledby="account-tools">
+      <h2 id="account-tools">现场与账户</h2>
+      <div class="account-links">
+        <button class="text-button" :disabled="codeBusy" @click="memberCode">
+          {{ codeBusy ? '正在读取成员码…' : '本人成员码' }}</button><button
+          class="text-button"
+          :aria-expanded="settings"
+          @click="settings = !settings"
+        >
+          账户设置</button
+        ><button
+          class="text-button"
+          @click="
+            showDialog({
+              title: '使用帮助',
+              message: mock
+                ? '活动按场次报名和考勤。保险登记后需等待审核，现场操作后正式结果待认定。此版本只做合成演示，真实业务问题请联系管理员。'
+                : '活动按场次报名和考勤，现场回执与正式认定分别展示。',
+            })
+          "
+        >
+          帮助</button
+        ><router-link to="/privacy">隐私说明{{ mock ? '（演示稿）' : '' }}</router-link>
+      </div>
     </section>
     <p v-if="codeError" role="alert" class="error">{{ codeError }}，请重新点击本人成员码重试。</p>
     <form v-if="settings" class="panel" @submit.prevent="change">
@@ -238,7 +312,7 @@ async function memberCode() {
         和考勤二维码，这里不能更换或删除头像。没有可用头像时仍显示姓名字。
       </p>
     </form>
-    <van-button plain @click="logout">退出 / 切换账号</van-button
+    <van-button plain class="logout-button" @click="logout">退出 / 切换账号</van-button
     ><credential-popup
       v-model:show="show"
       :payload="credential"
@@ -251,60 +325,98 @@ async function memberCode() {
   </div>
 </template>
 <style scoped>
-.account-summary {
-  grid-template-columns: 56px minmax(0, 1fr);
-  column-gap: var(--srvf-space-md);
-  row-gap: 2px;
-  align-items: center;
+.account-page {
+  gap: var(--srvf-space-lg);
+}
+.member-identity {
   padding: var(--srvf-space-lg) var(--srvf-space-md);
-  box-shadow:
-    inset 0 4px 0 var(--srvf-red),
-    var(--srvf-shadow-card);
+  gap: var(--srvf-space-md);
 }
-.account-summary > :not(.avatar) {
-  grid-column: 2;
+.identity-layout {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: var(--srvf-space-md);
+  align-items: center;
 }
-.account-summary h1 {
-  font-size: var(--srvf-text-lg);
+.identity-copy {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
 }
-.account-summary p {
-  font-size: var(--srvf-text-sm);
+.identity-copy h1 {
+  font-size: var(--srvf-text-xxl);
+  letter-spacing: -0.01em;
+}
+.member-number {
+  font-size: 15px;
   font-variant-numeric: tabular-nums;
 }
 .avatar {
-  grid-row: 1 / span 4;
-  width: 56px;
-  height: 56px;
+  width: 64px;
+  height: 64px;
   display: grid;
   place-items: center;
-  background: var(--srvf-navy-tint);
-  color: var(--srvf-navy);
-  border-radius: 50%;
-  font-size: 22px;
-  font-weight: 700;
+  background: var(--srvf-navy-deep);
+  color: var(--srvf-text-on-inverse);
+  border-radius: 18px;
+  font-size: 24px;
+  font-weight: 750;
 }
 .avatar-photo {
   object-fit: cover;
 }
-.account-links {
-  gap: 0;
+.identity-meta {
+  border-top: var(--srvf-hairline) solid var(--srvf-border-default);
+  padding-top: var(--srvf-space-sm);
+  color: var(--srvf-fg-muted);
+  font-size: var(--srvf-text-sm);
+}
+.account-section {
   padding: var(--srvf-space-xxs) var(--srvf-space-md);
+  gap: 0;
+}
+.account-section > h2 {
+  padding: var(--srvf-space-sm) 0 var(--srvf-space-xs);
+  color: var(--srvf-fg-muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+.account-links {
+  display: grid;
 }
 .account-links > a,
+.account-links > button {
+  justify-self: stretch;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 0;
+  color: var(--srvf-fg-default);
+  font-size: var(--srvf-text-base);
+  font-weight: 560;
+  text-align: left;
+  border-bottom: var(--srvf-hairline) solid var(--srvf-border-default);
+  border-radius: 0;
+}
+.account-links > a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--srvf-space-sm);
+  align-items: center;
+}
+.account-links > a > span {
+  font-weight: 620;
+}
+.account-links > a > small {
+  grid-column: 1;
+  margin-top: 2px;
+  color: var(--srvf-fg-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
 .account-links > button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  justify-self: stretch;
-  width: 100%;
-  min-height: 52px;
-  padding: 12px 0;
-  color: var(--srvf-fg-default);
-  font-size: var(--srvf-text-base);
-  font-weight: 500;
-  text-align: left;
-  border-bottom: var(--srvf-hairline) solid var(--srvf-border-default);
-  border-radius: 0;
 }
 .account-links > :last-child {
   border-bottom: 0;
@@ -312,6 +424,9 @@ async function memberCode() {
 .account-links > a::after,
 .account-links > button::after {
   content: '';
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
   width: 8px;
   height: 8px;
   margin-right: 4px;
@@ -325,5 +440,8 @@ async function memberCode() {
 }
 .account-links > button:disabled {
   color: var(--srvf-fg-muted);
+}
+.logout-button {
+  margin-top: var(--srvf-space-xs);
 }
 </style>

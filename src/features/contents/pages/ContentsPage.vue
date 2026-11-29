@@ -52,12 +52,12 @@ onMounted(() => void load());
       <router-link
         v-for="item in items"
         :key="item.id"
-        class="panel activity-card"
+        class="panel content-card"
         :to="{ name: 'content', params: { contentId: item.id } }"
       >
         <h2>{{ item.pinned ? '置顶 · ' : '' }}{{ item.title }}</h2>
         <p v-if="item.summary" class="muted">{{ item.summary }}</p>
-        <p v-if="item.publishedAt" class="muted">{{ beijing(item.publishedAt) }}</p>
+        <p v-if="item.publishedAt" class="muted content-date">{{ beijing(item.publishedAt) }}</p>
       </router-link>
     </page-state>
     <van-button v-if="hasMore" plain :loading="loading" @click="load(true)">加载更多</van-button>

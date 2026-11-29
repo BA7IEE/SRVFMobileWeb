@@ -42,7 +42,7 @@ onMounted(() => void load());
       <section v-for="row in data?.items" :key="row.activityId" class="panel managed-card">
         <h2>{{ row.title }}</h2>
         <p class="muted">{{ roles[row.relationship] }}</p>
-        <status-badge>{{ states[row.statusCode] ?? '未知状态' }}</status-badge>
+        <status-badge>{{ states[row.statusCode] ?? '状态待确认' }}</status-badge>
         <router-link
           v-if="row.canReadRoster"
           class="text-button"

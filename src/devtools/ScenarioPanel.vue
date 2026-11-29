@@ -110,13 +110,13 @@ function revokeScope() {
 <style scoped>
 .dev-trigger {
   flex-shrink: 0;
-  background: transparent;
-  border: 1px solid var(--srvf-red-deep);
-  color: var(--srvf-red-deep);
-  border-radius: 4px;
+  background: var(--srvf-bg-surface);
+  border: 1px solid var(--srvf-border-strong);
+  color: var(--srvf-fg-muted);
+  border-radius: var(--srvf-radius-control);
   min-width: 44px;
   min-height: var(--srvf-touch);
-  font-size: 14px;
+  font-size: 13px;
 }
 .dev-panel {
   padding: 16px 16px calc(24px + env(safe-area-inset-bottom));

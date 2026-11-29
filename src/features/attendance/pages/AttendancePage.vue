@@ -190,15 +190,17 @@ const example = __MOCK__
   <div class="page">
     <page-state :loading="loading" :error="error" @retry="load"
       ><template v-if="data"
-        ><div class="page-intro">
+        ><div class="page-intro onsite-intro">
+          <p class="section-label">现场考勤</p>
           <h1>{{ data.activity.title }}</h1>
           <p>{{ data.session.name ?? '场次名称暂不可读' }}</p>
         </div>
-        <section class="panel">
+        <section class="panel attendance-status" :data-present="data.state.present">
+          <span class="section-label">当前状态</span>
           <h2>
             {{ data.state.present ? (mock ? '当前在场（演示）' : '当前在场') : '当前不在场' }}
           </h2>
-          <p v-if="!data.state.present">
+          <p v-if="!data.state.present" class="muted">
             {{
               data.state.hasHistory === true
                 ? '已有历史现场服务段，不代表从未签到'
@@ -209,7 +211,7 @@ const example = __MOCK__
                     : '尚无现场记录'
             }}
           </p>
-          <p>下一步：{{ actionName }}</p>
+          <p class="next-action">下一步：{{ actionName }}</p>
           <p v-if="wait" class="notice">
             最早签退时间
             {{ beijing(data.state.checkOutAllowedAt!) }}。到时请重新读取，不会自动签退。
@@ -234,6 +236,7 @@ const example = __MOCK__
           >
         </section>
         <scanner-panel
+          class="onsite-scanner"
           :simulation="getData().controls?.deviceScenario('camera')"
           :demo-code="example"
           :disabled="busy || unknown"
@@ -243,14 +246,14 @@ const example = __MOCK__
           打卡结果尚未确认，请重新读取考勤状态并联系负责人核对，勿重复扫码。
         </p>
         <p v-if="message" role="alert" class="error-box">{{ message }}</p>
-        <div v-if="receipt" class="panel" role="status">
+        <div v-if="receipt" class="panel receipt-panel" role="status">
           <h2>
             {{ receipt.action === 'check_in' ? '签到' : '签退' }}已记录{{ mock ? '（演示）' : '' }}
           </h2>
           <p>{{ receipt.message }}</p>
           <p class="muted">{{ beijing(receipt.at) }}</p>
         </div>
-        <button class="text-button" :disabled="memberLoading" @click="member">
+        <button class="text-button member-code-link" :disabled="memberLoading" @click="member">
           出示本人成员码
         </button>
         <p class="safety-note">

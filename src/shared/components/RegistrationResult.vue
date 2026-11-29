@@ -12,9 +12,12 @@ const statuses = {
 const names = { confirmed: '场次通过（演示）', waitlisted: '候补中', pending: '待分配' };
 </script>
 <template>
-  <section class="panel">
-    <div class="panel-heading">
-      <h2>报名与场次结果</h2>
+  <section class="panel registration-result">
+    <div class="panel-heading result-heading">
+      <div>
+        <span class="section-label">我的报名</span>
+        <h2>报名与场次结果</h2>
+      </div>
       <status-badge :tone="result.status === 'cancelled' ? 'neutral' : 'pending'">{{
         result.serverStatus
           ? statuses[result.serverStatus]
@@ -26,21 +29,25 @@ const names = { confirmed: '场次通过（演示）', waitlisted: '候补中', 
     <p v-if="result.serverStatus && !result.sessions.length" class="help">
       报名接口未提供逐场次分配结果。
     </p>
-    <div v-for="s in result.sessions" :key="s.id" class="session-row">
-      <strong>{{ s.name }}</strong>
-      <p>{{ names[s.result] }}</p>
-      <p class="muted">岗位：{{ s.position ?? '待确认' }}</p>
-      <router-link
-        v-if="
-          links &&
-          result.status !== 'cancelled' &&
-          s.result === 'confirmed' &&
-          result.phase !== 'ended'
-        "
-        :to="{ name: 'attendance', params: { activityId: result.activityId, sessionId: s.id } }"
-        class="text-button"
-        >进入本场次考勤</router-link
-      >
+    <div class="result-sessions">
+      <div v-for="s in result.sessions" :key="s.id" class="result-session">
+        <div class="result-session-main">
+          <strong>{{ s.name }}</strong>
+          <span class="result-state" :data-result="s.result">{{ names[s.result] }}</span>
+          <span class="muted">岗位：{{ s.position ?? '待确认' }}</span>
+        </div>
+        <router-link
+          v-if="
+            links &&
+            result.status !== 'cancelled' &&
+            s.result === 'confirmed' &&
+            result.phase !== 'ended'
+          "
+          :to="{ name: 'attendance', params: { activityId: result.activityId, sessionId: s.id } }"
+          class="text-button"
+          >进入本场次考勤</router-link
+        >
+      </div>
     </div>
   </section>
 </template>

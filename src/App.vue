@@ -85,8 +85,13 @@ onUnmounted(() => {
         <button v-if="showBack" class="icon-button" aria-label="返回" @click="back">
           <van-icon name="arrow-left" />
         </button>
-        <span v-else class="brand-wordmark">SRVF<span>队员端</span></span>
-        <strong v-if="!route.meta.tab && route.name !== 'login'">{{ route.meta.title }}</strong>
+        <span v-else class="brand-lockup" aria-label="SRVF 队员端">
+          <span class="brand-sigil" aria-hidden="true">SR</span>
+          <span class="brand-wordmark">SRVF<span>队员端</span></span>
+        </span>
+        <strong v-if="!route.meta.tab && route.name !== 'login'" class="app-page-title">{{
+          route.meta.title
+        }}</strong>
         <span class="header-right">{{ route.meta.tab ? '深圳公益救援队' : 'SRVF' }}</span>
       </header>
     </div>

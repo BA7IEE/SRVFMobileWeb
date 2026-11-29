@@ -49,7 +49,7 @@ onMounted(() => void load());
       empty-text="暂无证书"
       @retry="load()"
     >
-      <section v-for="item in items" :key="item.id" class="panel">
+      <section v-for="item in items" :key="item.id" class="panel certificate-card">
         <div class="panel-heading">
           <h2>{{ item.name }}</h2>
           <status-badge

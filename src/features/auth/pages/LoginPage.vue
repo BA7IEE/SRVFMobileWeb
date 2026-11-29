@@ -47,16 +47,23 @@ function choose(value: (typeof choices)[number]) {
 }
 </script>
 <template>
-  <div class="page">
-    <div class="login-mark">
-      <strong>SRVF</strong>
-      <h1>每一次行动，从这里开始</h1>
-      <p class="muted">深圳公益救援队 · 队员移动端</p>
+  <div class="page login-page">
+    <section class="login-hero" aria-labelledby="login-hero-title">
+      <div class="login-crest" aria-hidden="true"><span>SRVF</span></div>
+      <p class="login-kicker">深圳公益救援队 · 队员移动端</p>
+      <h1 id="login-hero-title"><span>每一次行动，</span><span>从这里开始</span></h1>
+      <p class="login-subline">确认身份后，查看活动、报名与现场考勤。</p>
+    </section>
+    <div v-if="mock" class="notice demo-notice">
+      仅演示账号，请勿输入真实密码。此处不连接真实认证服务。
     </div>
-    <div v-if="mock" class="notice">仅演示账号，请勿输入真实密码。此处不连接真实认证服务。</div>
-    <section class="panel">
-      <h2>登录队员端</h2>
+    <section class="panel login-panel" aria-labelledby="login-title">
+      <div class="login-panel-heading">
+        <h2 id="login-title">登录队员端</h2>
+        <p class="help">使用队员账号继续。输入错误会在对应字段下方说明。</p>
+      </div>
       <van-form
+        class="login-form"
         @submit="submit"
         @compositionstart="composing = true"
         @compositionend="composing = false"
@@ -90,7 +97,7 @@ function choose(value: (typeof choices)[number]) {
           >{{ mock ? '演示登录' : '登录' }}</van-button
         ></van-form
       ><button
-        class="text-button"
+        class="text-button login-help"
         @click="
           showDialog({
             title: '登录帮助',
@@ -103,49 +110,140 @@ function choose(value: (typeof choices)[number]) {
         登录遇到问题
       </button>
     </section>
-    <section v-if="choices.length" class="panel">
-      <h2>选择演示身份</h2>
-      <p class="help">选择后填入表单，再点击演示登录。密码为 {{ choices[0]?.password }}。</p>
-      <div class="identity-grid">
+    <section v-if="choices.length" class="panel demo-identity-panel">
+      <div class="panel-heading demo-identity-heading">
+        <div>
+          <h2>选择演示身份</h2>
+          <p class="help">选择后填入表单，再点击演示登录。</p>
+        </div>
+        <span class="demo-password">密码 {{ choices[0]?.password }}</span>
+      </div>
+      <div class="identity-list">
         <button
           v-for="item in choices"
           :key="item.id"
           class="identity-option"
+          type="button"
           @click="choose(item)"
         >
           <strong>{{ item.label }}</strong><span class="muted">{{ item.account }}</span>
         </button>
       </div>
     </section>
-    <router-link to="/privacy" class="text-button"
+    <router-link to="/privacy" class="text-button login-privacy"
       >协议与隐私说明{{ mock ? '（演示稿）' : '' }}</router-link
     >
   </div>
 </template>
 <style scoped>
-.identity-grid {
+.login-page {
+  padding-top: var(--srvf-space-xxl);
+}
+.login-hero {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--srvf-space-sm);
+  padding: var(--srvf-space-md) 2px var(--srvf-space-lg);
+}
+.login-crest {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--srvf-navy-deep);
+  color: var(--srvf-text-on-inverse);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  position: relative;
+}
+.login-kicker {
+  margin-top: var(--srvf-space-xs);
+  color: var(--srvf-fg-muted);
+  font-size: var(--srvf-text-sm);
+  font-weight: 600;
+}
+.login-hero h1 {
+  font-size: var(--srvf-text-display);
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+}
+.login-hero h1 span {
+  display: block;
+}
+.login-subline {
+  color: var(--srvf-fg-muted);
+  font-size: 15px;
+  line-height: 1.65;
+}
+.demo-notice {
+  border-left-color: var(--srvf-border-strong);
+  background: var(--srvf-bg-subtle);
+  color: var(--srvf-fg-muted);
+}
+.login-panel {
+  gap: var(--srvf-space-md);
+  padding: var(--srvf-space-lg) var(--srvf-space-md);
+}
+.login-panel-heading {
+  display: grid;
+  gap: var(--srvf-space-xxs);
+}
+.login-form {
+  display: grid;
+  gap: var(--srvf-space-xs);
+}
+.login-help {
+  justify-self: start;
+}
+.demo-identity-panel {
+  padding-top: var(--srvf-space-lg);
+}
+.demo-identity-heading {
+  align-items: start;
+}
+.demo-identity-heading > div {
+  display: grid;
+  gap: var(--srvf-space-xxs);
+}
+.demo-password {
+  flex-shrink: 0;
+  border: var(--srvf-hairline) solid var(--srvf-border-default);
+  border-radius: var(--srvf-radius-pill);
+  padding: 3px 9px;
+  color: var(--srvf-fg-muted);
+  font-size: var(--srvf-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.identity-list {
+  display: grid;
+  border-top: var(--srvf-hairline) solid var(--srvf-border-default);
 }
 .identity-option {
   display: grid;
-  gap: 4px;
-  text-align: left;
-  background: var(--srvf-bg-page);
-  border: 1px solid var(--srvf-border-default);
-  border-radius: var(--srvf-radius-control);
-  min-height: 64px;
-  padding: 12px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--srvf-space-xs);
+  align-items: center;
+  min-height: 52px;
+  padding: var(--srvf-space-xs) 0;
+  border: 0;
+  border-bottom: var(--srvf-hairline) solid var(--srvf-border-default);
+  background: transparent;
   color: var(--srvf-fg-default);
+  text-align: left;
 }
 .identity-option:active {
-  background: var(--srvf-bg-pressed);
+  background: var(--srvf-bg-subtle);
 }
 .identity-option strong {
-  font-size: 14px;
+  font-size: 15px;
+  font-weight: 650;
 }
 .identity-option span {
-  font-size: 12px;
+  font-size: var(--srvf-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.login-privacy {
+  justify-self: center;
 }
 </style>

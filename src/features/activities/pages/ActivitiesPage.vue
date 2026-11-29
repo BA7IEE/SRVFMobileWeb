@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted, nextTick } from 'vue';
 import { onBeforeRouteLeave } from 'vue-router';
-import { Button as VanButton, Icon as VanIcon } from 'vant';
+import { Button as VanButton } from 'vant';
 import { getData } from '../../../data';
 import { useAuth } from '../../auth/store';
 import type { ActivityListItem, AppError } from '../../../data/models';
@@ -127,36 +127,61 @@ const phases = {
   ended: '已结束',
   cancelled: '已取消',
 };
+function dateParts(value: string) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return { month: '待定', day: '--', time: '--:--' };
+  const parts = new Intl.DateTimeFormat('zh-CN', {
+    timeZone: 'Asia/Shanghai',
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(date);
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? '';
+  return {
+    month: `${part('month')}月`,
+    day: part('day'),
+    time: `${part('hour')}:${part('minute')}`,
+  };
+}
 </script>
 <template>
-  <div class="page">
-    <div class="page-intro">
+  <div class="page activities-page">
+    <div class="page-intro activities-intro">
+      <p class="section-label">活动目录</p>
       <h1>一起行动</h1>
       <p class="muted">找到适合你的活动，按场次参与。</p>
     </div>
-    <div class="field">
-      <label for="activity-search" class="section-label">搜索活动</label
-      ><input
-        id="activity-search"
-        v-model="keyword"
-        type="search"
-        placeholder="活动名称"
-        :disabled="h5 && available"
-      />
-    </div>
-    <div class="pill-filter" aria-label="活动类型">
-      <button
-        v-for="t in ['', '培训', '演练', '服务']"
-        :key="t"
-        :aria-pressed="type === t"
-        :disabled="h5 && available"
-        @click="type = t"
-      >
-        {{ t || '全部' }}
-      </button>
-    </div>
-    <label class="check-label"><input v-model="available" type="checkbox" />只看可报名活动</label>
-    <p v-if="h5 && available" class="help">按服务端可报名条件筛选，不叠加搜索和类型。</p>
+    <section class="filter-panel" aria-label="活动筛选">
+      <div class="field search-field">
+        <label for="activity-search" class="section-label">搜索活动</label
+        ><input
+          id="activity-search"
+          v-model="keyword"
+          type="search"
+          placeholder="活动名称"
+          :disabled="h5 && available"
+        />
+      </div>
+      <div class="filter-controls">
+        <div class="pill-filter" aria-label="活动类型">
+          <button
+            v-for="t in ['', '培训', '演练', '服务']"
+            :key="t"
+            :aria-pressed="type === t"
+            :disabled="h5 && available"
+            @click="type = t"
+          >
+            {{ t || '全部' }}
+          </button>
+        </div>
+        <label class="check-label available-filter"
+          ><input v-model="available" type="checkbox" />只看可报名活动</label
+        >
+      </div>
+      <p v-if="h5 && available" class="help">按服务端可报名条件筛选，不叠加搜索和类型。</p>
+    </section>
     <page-state
       :loading="loading && !items.length"
       :error="items.length ? undefined : error"
@@ -164,42 +189,57 @@ const phases = {
       empty-text="没有符合条件的活动"
       @retry="load()"
     >
-      <section class="panel">
-        <div class="panel-heading">
-          <h2>活动日程</h2>
-          <span class="muted">共 {{ total }} 项</span>
-        </div>
-        <router-link
-          v-for="a in items"
-          :key="a.id"
-          :to="{ name: 'activity', params: { activityId: a.id } }"
-          class="activity-card"
-          ><div class="panel-heading">
-            <span class="date-block">{{ beijing(a.startAt) }}</span><status-badge
-              :tone="a.phase === 'open' ? 'success' : 'neutral'"
-              >{{ phases[a.phase] }}</status-badge
-            >
+      <section class="activity-board" aria-labelledby="activity-board-title">
+        <div class="board-heading">
+          <div>
+            <span class="section-label">近期安排</span>
+            <h2 id="activity-board-title">活动日程</h2>
           </div>
-          <h2>{{ a.title }}</h2>
-          <p class="muted">{{ a.summary }}</p>
-          <p class="activity-meta"><van-icon name="location-o" />{{ a.location }}</p>
-          <p class="activity-meta">
-            <van-icon name="label-o" />{{ a.type }}{{ a.invitation ? ' · 受邀可见' : '' }}
-          </p></router-link
-        >
-        <div v-if="error && items.length" class="error-box" role="alert">
-          <p>{{ error.message }}，已读取的活动仍保留。</p>
-          <van-button plain :loading="loading" @click="load(true)">重试加载更多</van-button>
+          <span class="result-count">共 {{ total }} 项</span>
         </div>
-        <van-button
-          v-else-if="hasMore"
-          plain
-          :loading="loading"
-          :disabled="loading"
-          @click="load(true)"
-          >加载更多</van-button
-        >
-        <p v-else class="safety-note">已显示当前筛选的全部结果</p>
+        <div class="activity-list">
+          <router-link
+            v-for="a in items"
+            :key="a.id"
+            :to="{ name: 'activity', params: { activityId: a.id } }"
+            class="activity-card"
+            ><div class="event-date" aria-hidden="true">
+              <span class="event-month">{{ dateParts(a.startAt).month }}</span>
+              <strong>{{ dateParts(a.startAt).day }}</strong>
+              <span class="event-time">{{ dateParts(a.startAt).time }}</span>
+            </div>
+            <div class="event-body">
+              <div class="event-topline">
+                <span class="event-type"
+                  >{{ a.type }}<template v-if="a.invitation"> · 受邀可见</template></span
+                ><status-badge :tone="a.phase === 'open' ? 'success' : 'neutral'">{{
+                  phases[a.phase]
+                }}</status-badge>
+              </div>
+              <h2>{{ a.title }}</h2>
+              <p class="event-summary">{{ a.summary }}</p>
+              <div class="event-facts">
+                <p><span>时间</span>{{ beijing(a.startAt) }}</p>
+                <p><span>地点</span>{{ a.location }}</p>
+              </div>
+            </div></router-link
+          >
+        </div>
+        <div class="board-footer">
+          <div v-if="error && items.length" class="error-box" role="alert">
+            <p>{{ error.message }}，已读取的活动仍保留。</p>
+            <van-button plain :loading="loading" @click="load(true)">重试加载更多</van-button>
+          </div>
+          <van-button
+            v-else-if="hasMore"
+            plain
+            :loading="loading"
+            :disabled="loading"
+            @click="load(true)"
+            >加载更多</van-button
+          >
+          <p v-else class="safety-note">已显示当前筛选的全部结果</p>
+        </div>
       </section>
     </page-state>
   </div>

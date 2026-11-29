@@ -202,10 +202,10 @@ const labels = {
             暂无法完整确认统保情况，请联系管理员。
           </p>
           <p v-else-if="!data.overview.team.length" class="muted">当前演示读面暂无本人统保记录。</p>
-          <div v-for="(t, index) in data.overview.team" :key="index" class="stack">
+          <div v-for="(t, index) in data.overview.team" :key="index" class="insurance-record">
             <h3>{{ t.name }}</h3>
             <status-badge tone="success">团队保障（演示）</status-badge>
-            <p>{{ t.start }} 至 {{ t.end }}</p>
+            <p class="insurance-dates">{{ t.start }} 至 {{ t.end }}</p>
           </div>
         </section>
         <section class="panel">
@@ -223,13 +223,13 @@ const labels = {
             上次登记结果待核实，原始资料未保留。请联系负责人核对，不能重复新建登记。
           </p>
           <p v-if="!data.overview.self.length" class="muted">暂无自购登记，不等于没有队伍统保。</p>
-          <div v-for="record in data.overview.self" :key="record.id" class="stack">
+          <div v-for="record in data.overview.self" :key="record.id" class="insurance-record">
             <h3>{{ record.insurer }}</h3>
             <status-badge :tone="record.review === 'verified' ? 'success' : 'pending'">{{
               labels[record.review]
             }}</status-badge>
             <p class="long-text">{{ h5 ? '保单号' : '演示保单' }}：{{ record.policy }}</p>
-            <p>{{ record.start ?? '起保日未提供' }} 至 {{ record.end }}</p>
+            <p class="insurance-dates">{{ record.start ?? '起保日未提供' }} 至 {{ record.end }}</p>
             <div class="row">
               <button class="text-button" :disabled="busy" @click="edit(record)">修改资料</button
               ><button class="text-button danger-button" :disabled="busy" @click="remove(record)">
