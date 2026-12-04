@@ -63,6 +63,7 @@ function calls() {
 }
 
 describe('H5 已有契约的队员表面', () => {
+  const openActivity = { ...activityFixture.data, endAt: at };
   const pendingInvite = {
     invitationId: 'invitation-one',
     scope: 'activity',
@@ -73,7 +74,7 @@ describe('H5 已有契约的队员表面', () => {
   it('本人活动级邀请使用接受邀请端点，提交后读取同一份报名回执', async () => {
     fetchFixture.mockResolvedValueOnce(
       reply({
-        ...activityFixture.data,
+        ...openActivity,
         id: 'activity-one',
         publicRegistrationOpen: false,
         myInvitations: [pendingInvite],
@@ -125,15 +126,48 @@ describe('H5 已有契约的队员表面', () => {
       [{ ...pendingInvite, scope: 'session' }],
       [{ ...pendingInvite, scope: 'position' }],
       [pendingInvite, { ...pendingInvite, invitationId: 'ambiguous' }],
+      [pendingInvite, { ...pendingInvite, scope: 'position', invitationId: 'invitation-other-scope' }],
     ].map((invitations) => [invitations] as const),
   )('过期、已用、范围不明确或冲突的邀请不开放受邀报名', async (invitations) => {
     fetchFixture.mockResolvedValueOnce(
-      reply({ ...activityFixture.data, publicRegistrationOpen: false, myInvitations: invitations }),
+      reply({ ...openActivity, publicRegistrationOpen: false, myInvitations: invitations }),
     );
 
     const detail = await ports.activities.getDetail('activity-wire');
     expect(detail.registration.state).toBe('denied');
     expect(detail.registrationInvite).toBeUndefined();
+  });
+
+  it('活动报名截止后拒绝仍未过期的邀请', async () => {
+    fetchFixture.mockResolvedValueOnce(
+      reply({
+        ...openActivity,
+        registrationDeadline: '2000-01-01T00:00:00.000Z',
+        publicRegistrationOpen: false,
+        myInvitations: [pendingInvite],
+      }),
+    );
+    expect(await ports.activities.getDetail('activity-wire')).toMatchObject({
+      registration: { state: 'denied', reason: '活动报名已截止。' },
+      registrationInvite: undefined,
+      publicRegistrationOpen: false,
+    });
+  });
+
+  it('公开报名保留，无法确认的邀请单独提示', async () => {
+    fetchFixture.mockResolvedValueOnce(
+      reply({
+        ...openActivity,
+        publicRegistrationOpen: true,
+        myInvitations: [pendingInvite, { ...pendingInvite, invitationId: 'invitation-two' }],
+      }),
+    );
+    expect(await ports.activities.getDetail('activity-wire')).toMatchObject({
+      registration: { state: 'allowed' },
+      registrationInvite: undefined,
+      publicRegistrationOpen: true,
+      registrationInviteReason: '当前邀请无法在此确认，请联系活动负责人。',
+    });
   });
 
   it('活动详情编号不一致时拒绝使用返回的邀请', async () => {

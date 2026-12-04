@@ -3,6 +3,7 @@ import type { ActivityListItem, RegistrationResult, SelfInsurance } from '../mod
 import { createWire } from '../wire/operations';
 import { activityRegistrationForm } from '../wire/activity';
 import { fail } from '../../shared/errors';
+import { registrationWindowMessage } from '../../shared/registration-window';
 
 async function readPage<T>(
   page: number | undefined,
@@ -47,29 +48,35 @@ export function connectMember(ports: Ports, wire: ReturnType<typeof createWire>)
   };
   ports.activities.getDetail = async (id) => {
     const d = await wire.getActivity(id);
+    const now = Date.now();
+    const timeBlock = registrationWindowMessage(d.registrationDeadline, d.endAt, now);
     const pending = d.myInvitations.filter(
-      (invite) =>
-        d.phase !== 'ended' &&
-        invite.status === 'pending' &&
-        Date.parse(invite.expiresAt) > Date.now(),
+      (invite) => invite.status === 'pending' && Date.parse(invite.expiresAt) > now,
     );
-    const activityInvites = pending.filter((invite) => invite.scope === 'activity');
-    const registrationInvite = activityInvites.length === 1 ? activityInvites[0] : undefined;
-    const open = d.publicRegistrationOpen || Boolean(registrationInvite);
+    const openWindow = !timeBlock && d.phase !== 'ended';
+    const publicRegistrationOpen = openWindow && d.publicRegistrationOpen;
+    const invite = pending.length === 1 ? pending[0] : undefined;
+    const registrationInvite = openWindow && invite?.scope === 'activity' ? invite : undefined;
+    const registrationInviteReason =
+      openWindow && pending.length && !registrationInvite
+        ? '当前邀请无法在此确认，请联系活动负责人。'
+        : undefined;
+    const open = publicRegistrationOpen || Boolean(registrationInvite);
     return {
       ...item(d),
       description: d.description ?? '',
       phase: d.phase === 'ended' ? 'ended' : open ? 'open' : 'closed',
       sessions: activityRegistrationForm(d).sessions,
       qualification: d.qualification,
+      registrationDeadline: d.registrationDeadline,
+      publicRegistrationOpen,
       registrationInvite,
+      registrationInviteReason,
       registration: open
         ? { state: 'allowed' }
         : {
             state: 'denied',
-            reason: pending.length
-              ? '当前邀请无法在此确认，请联系活动负责人。'
-              : '当前活动暂不可报名',
+            reason: timeBlock ?? registrationInviteReason ?? '当前活动暂不可报名',
           },
       historical: d.phase === 'ended',
       canEdit: false,

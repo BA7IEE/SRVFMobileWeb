@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import type { ActivityInsuranceEligibility } from '../../data/models';
 import StatusBadge from './StatusBadge.vue';
-defineProps<{ eligibility?: ActivityInsuranceEligibility; activityId: string }>();
+defineProps<{
+  eligibility?: ActivityInsuranceEligibility;
+  activityId: string;
+  invitation?: boolean;
+}>();
 </script>
 <template>
   <section class="panel" aria-label="本次活动保险条件">
@@ -20,7 +24,10 @@ defineProps<{ eligibility?: ActivityInsuranceEligibility; activityId: string }>(
       来自队伍统一保障，无需重复登记自购保险。
     </p>
     <router-link
-      :to="{ name: 'insurance', query: { fromActivity: activityId } }"
+      :to="{
+        name: 'insurance',
+        query: { fromActivity: activityId, ...(invitation ? { registration: 'invitation' } : {}) },
+      }"
       class="text-button"
       >查看保障与登记资料</router-link
     >
