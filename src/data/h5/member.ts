@@ -132,6 +132,7 @@ export function connectMember(ports: Ports, wire: ReturnType<typeof createWire>)
           id: row.myRegistrationId,
           activityId: row.activityId,
           title: row.title,
+          schedule: { startAt: row.startAt, endAt: row.endAt, location: row.location },
           status:
             row.myRegistrationStatusCode === 'cancelled'
               ? ('cancelled' as const)

@@ -1,27 +1,52 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { getData } from '../../../data';
+import type { RegistrationResult as ActivityRegistration } from '../../../data/models';
 import { useResource } from '../../../shared/composables/resource';
 import RegistrationResult from '../../../shared/components/RegistrationResult.vue';
 import PageState from '../../../shared/components/PageState.vue';
 import StatusBadge from '../../../shared/components/StatusBadge.vue';
 import ActivityFeedbackPanel from '../../activities/components/ActivityFeedbackPanel.vue';
-const view = ref('recent');
-const phaseLabels = {
-  published: '已发布',
-  open: '报名阶段',
-  closed: '报名已截止',
-  ended: '历史活动',
-  cancelled: '活动已取消',
-};
-function phaseLabel(status: string | undefined, phase: keyof typeof phaseLabels) {
-  if (status === 'completed') return '已完成';
-  if (status === 'cancelled') return '活动已取消';
-  return phaseLabels[phase];
+const filters = [
+  { key: 'all', label: '全部' },
+  { key: 'upcoming', label: '待开始' },
+  { key: 'ongoing', label: '进行中' },
+  { key: 'ended', label: '已结束' },
+] as const;
+const view = ref<(typeof filters)[number]['key']>('all');
+const keyword = ref('');
+const dateTime = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai',
+  dateStyle: 'medium',
+  timeStyle: 'short',
+});
+function activityProgress(row: ActivityRegistration, now: number) {
+  if (row.activityStatusCode === 'cancelled' || row.phase === 'cancelled')
+    return { key: 'ended', label: '已取消' } as const;
+  if (row.activityStatusCode === 'completed') return { key: 'ended', label: '已完成' } as const;
+  if (row.phase === 'ended' || (row.schedule && Date.parse(row.schedule.endAt) <= now))
+    return { key: 'ended', label: '已结束' } as const;
+  if (row.schedule && Date.parse(row.schedule.startAt) <= now)
+    return { key: 'ongoing', label: '进行中' } as const;
+  return { key: 'upcoming', label: row.schedule ? '待开始' : '时间待确认' } as const;
 }
 const { data, loading, error, load } = useResource(() => getData().registrations.getMyActivities());
-const shown = computed(
-  () => data.value?.filter((r) => view.value === 'all' || r.phase !== 'ended') ?? [],
+const shown = computed(() => {
+  const query = keyword.value.trim().toLocaleLowerCase();
+  const now = Date.parse(getData().controls?.now() ?? new Date().toISOString());
+  return (data.value ?? [])
+    .map((item) => ({ item, progress: activityProgress(item, now) }))
+    .filter(
+      ({ item, progress }) =>
+        (view.value === 'all' || view.value === progress.key) &&
+        (!query ||
+          [item.title, item.schedule?.location ?? ''].some((value) =>
+            value.toLocaleLowerCase().includes(query),
+          )),
+    );
+});
+const emptyText = computed(() =>
+  keyword.value.trim() || view.value !== 'all' ? '没有符合条件的活动' : '暂无报名关联的活动',
 );
 onMounted(() => void load());
 </script>
@@ -29,27 +54,155 @@ onMounted(() => void load());
   <div class="page">
     <div class="page-intro">
       <h1>我的活动</h1>
-      <p class="muted">报名状态与各场次安排，一眼确认。</p>
     </div>
-    <div class="pill-filter">
-      <button :aria-pressed="view === 'recent'" @click="view = 'recent'">近期</button
-      ><button :aria-pressed="view === 'all'" @click="view = 'all'">全部</button>
-    </div>
+    <section class="activity-filters" aria-label="查找我的活动">
+      <div class="pill-filter" role="group" aria-label="活动进度">
+        <button
+          v-for="filter in filters"
+          :key="filter.key"
+          type="button"
+          :aria-pressed="view === filter.key"
+          @click="view = filter.key"
+        >
+          {{ filter.label }}
+        </button>
+      </div>
+      <input
+        v-model="keyword"
+        type="search"
+        aria-label="搜索我的活动"
+        placeholder="搜索活动名称或地点"
+      />
+    </section>
     <page-state
       :loading="loading"
       :error="error"
       :empty="!shown.length"
-      empty-text="暂无报名关联的活动"
+      :empty-text="emptyText"
       @retry="load"
-      ><div v-for="r in shown" :key="r.id" class="stack my-activity">
-        <div class="panel-heading">
-          <router-link :to="{ name: 'activity', params: { activityId: r.activityId } }"
-            ><h2>{{ r.title }}</h2></router-link
-          ><status-badge>{{ phaseLabel(r.activityStatusCode, r.phase) }}</status-badge>
+      ><article v-for="{ item, progress } in shown" :key="item.id" class="panel my-activity">
+        <div class="activity-heading">
+          <h2>{{ item.title }}</h2>
+          <status-badge :tone="progress.key === 'ongoing' ? 'success' : 'neutral'">{{
+            progress.label
+          }}</status-badge>
         </div>
-        <registration-result :result="r" links />
-        <activity-feedback-panel :activity-id="r.activityId" /></div
+        <dl v-if="item.schedule" class="schedule-facts">
+          <div>
+            <dt>时间</dt>
+            <dd>
+              <time :datetime="item.schedule.startAt">{{
+                dateTime.format(new Date(item.schedule.startAt))
+              }}</time>
+              至
+              <time :datetime="item.schedule.endAt">{{
+                dateTime.format(new Date(item.schedule.endAt))
+              }}</time>
+            </dd>
+          </div>
+          <div v-if="item.schedule.location">
+            <dt>地点</dt>
+            <dd>{{ item.schedule.location }}</dd>
+          </div>
+        </dl>
+        <registration-result :result="item" :links="progress.key !== 'ended'" compact />
+        <div class="activity-actions">
+          <router-link
+            v-if="progress.key !== 'ended'"
+            class="text-button"
+            :to="{ name: 'activity', params: { activityId: item.activityId } }"
+          >
+            {{ item.serverStatus === 'pass' ? '查看场次与考勤' : '查看活动' }}
+          </router-link>
+          <router-link v-else to="/my/participation" class="text-button">查看参与记录</router-link>
+          <activity-feedback-panel
+            v-if="item.activityStatusCode === 'completed'"
+            :activity-id="item.activityId"
+          />
+        </div></article
     ></page-state>
-    <p class="safety-note">此列表展示报名关联，不代表完整出勤历史。临时参与请到参与记录核对。</p>
+    <p class="safety-note">
+      临时参加的活动可在<router-link to="/my/participation">参与记录</router-link>中查看。
+    </p>
   </div>
 </template>
+
+<style scoped>
+.activity-filters {
+  display: grid;
+  gap: var(--srvf-space-xs);
+  margin-bottom: var(--srvf-space-sm);
+}
+
+.activity-filters .pill-filter {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--srvf-space-xxs);
+}
+
+.activity-filters input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--srvf-space-sm);
+  border: 1px solid var(--srvf-border-default);
+  border-radius: var(--srvf-radius-control);
+  background: var(--srvf-bg-surface);
+  color: var(--srvf-fg-default);
+  font: inherit;
+}
+
+.my-activity {
+  display: grid;
+  gap: var(--srvf-space-xs);
+}
+
+.activity-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--srvf-space-xs);
+}
+
+.activity-heading h2 {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.activity-heading > :last-child {
+  flex-shrink: 0;
+}
+
+.schedule-facts {
+  display: grid;
+  gap: var(--srvf-space-xxs);
+  margin: 0;
+  font-size: var(--srvf-text-sm);
+}
+
+.schedule-facts div {
+  display: grid;
+  grid-template-columns: 2.5em minmax(0, 1fr);
+}
+
+.schedule-facts dt {
+  color: var(--srvf-fg-muted);
+}
+
+.schedule-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.my-activity :deep(.registration-result),
+.activity-actions {
+  padding-top: var(--srvf-space-xs);
+  border-top: 1px solid var(--srvf-border-default);
+}
+
+.activity-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--srvf-space-sm);
+}
+</style>

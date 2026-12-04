@@ -80,6 +80,7 @@ export type ActivityDetail = ActivityListItem & {
   qualification?: Qualification;
   sessions: SessionInfo[];
   description: string;
+  registrationDeadline?: string | null;
   registration: ActionAvailability;
   canEdit: boolean;
   canCancel: boolean;
@@ -122,6 +123,7 @@ export type RegistrationResult = {
   id: string;
   activityId: string;
   title: string;
+  schedule?: { startAt: string; endAt: string; location: string };
   phase: ActivityListItem['phase'];
   status: 'submitted' | 'cancelled';
   serverStatus?: 'pending' | 'pass' | 'reject' | 'cancelled' | 'waitlisted';

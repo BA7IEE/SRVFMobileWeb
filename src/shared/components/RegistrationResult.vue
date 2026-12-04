@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { RegistrationResult } from '../../data/models';
 import StatusBadge from './StatusBadge.vue';
-defineProps<{ result: RegistrationResult; links?: boolean }>();
+defineProps<{ result: RegistrationResult; links?: boolean; compact?: boolean }>();
 const statuses = {
   pending: '待审核',
   pass: '已通过',
@@ -12,11 +12,14 @@ const statuses = {
 const names = { confirmed: '场次通过（演示）', waitlisted: '候补中', pending: '待分配' };
 </script>
 <template>
-  <section class="panel registration-result">
+  <section :class="['registration-result', { panel: !compact }]" aria-label="报名与场次结果">
     <div class="panel-heading result-heading">
       <div>
-        <span class="section-label">我的报名</span>
-        <h2>报名与场次结果</h2>
+        <span v-if="compact">报名状态</span>
+        <template v-else>
+          <span class="section-label">我的报名</span>
+          <h2>报名与场次结果</h2>
+        </template>
       </div>
       <status-badge :tone="result.status === 'cancelled' ? 'neutral' : 'pending'">{{
         result.serverStatus
@@ -26,7 +29,7 @@ const names = { confirmed: '场次通过（演示）', waitlisted: '候补中', 
             : '报名已提交（演示）'
       }}</status-badge>
     </div>
-    <p v-if="result.serverStatus && !result.sessions.length" class="help">
+    <p v-if="!compact && result.serverStatus && !result.sessions.length" class="help">
       报名接口未提供逐场次分配结果。
     </p>
     <div class="result-sessions">

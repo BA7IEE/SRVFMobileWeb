@@ -94,6 +94,10 @@ function share() {
               <dt>地点</dt>
               <dd>{{ data.activity.location }}</dd>
             </div>
+            <div v-if="data.activity.registrationDeadline && !data.activity.historical">
+              <dt>报名截止</dt>
+              <dd>{{ beijing(data.activity.registrationDeadline) }}</dd>
+            </div>
           </dl>
         </section>
         <p v-if="data.activity.historical" class="notice">

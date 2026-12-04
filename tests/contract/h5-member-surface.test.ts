@@ -146,6 +146,7 @@ describe('H5 已有契约的队员表面', () => {
       activityStatusCode: 'completed',
       serverStatus: 'pass',
       canCancel: true,
+      schedule: { startAt: at, endAt: at, location: '合成地点' },
     });
     expect(calls()[0]?.[1]).toBe('/api/app/v1/my/activities?page=1&pageSize=20');
   });
