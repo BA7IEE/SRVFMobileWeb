@@ -1,0 +1,6 @@
+# Include in the app.srvf.team server block that already serves H5 at /h5/.
+# The backend sends existing WeCom cards to /notifications/<notificationId>.
+location ~ "^/notifications/(?<srvf_notice_id>[A-Za-z0-9_-]{1,64})$" {
+    absolute_redirect off;
+    return 302 "/h5/#/my/notices/$srvf_notice_id";
+}

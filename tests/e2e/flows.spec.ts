@@ -18,6 +18,21 @@ test('01 深链接登录 → 报名 → 逐场结果 → 我的活动', async ({
   await expect(page.getByText('上午场', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('候补中', { exact: true })).toBeVisible();
 });
+test('企微通知链接登录后直达指定通知，查看保持未读', async ({ page }) => {
+  await login(page, 'demo_a', '/my/notices/notice-demo');
+  await expect(page).toHaveURL(/#\/my\/notices\/notice-demo$/);
+  await expect(page.getByRole('heading', { name: '合成通知', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '标为已读', exact: true })).toBeVisible();
+
+  await page.getByRole('link', { name: '返回通知列表', exact: true }).click();
+  await expect(page).toHaveURL(/#\/my\/notices$/);
+  await expect(page.getByRole('button', { name: /合成通知.*未读/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '合成通知', exact: true })).toHaveCount(0);
+
+  await page.goto('/#/my/notices/notice-unavailable');
+  await expect(page.getByRole('alert')).toHaveText('通知不存在或当前不可读');
+  await expect(page.getByRole('heading', { name: '合成通知', exact: true })).toHaveCount(0);
+});
 test('02 保险登记待审 → 原报名草稿 → 测试审核 → 重验资格', async ({ page }) => {
   await login(page, 'demo_a', '/activities/act-open/register');
   await scenario(page, 'INS-MISSING');

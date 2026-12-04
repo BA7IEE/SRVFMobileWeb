@@ -1,11 +1,16 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { Button as VanButton } from 'vant';
 import { getData } from '../../../data';
 import type { NoticeDetail, NoticeSummary } from '../../../data/models';
 import { appError, fail } from '../../../shared/errors';
 import { beijing } from '../../../shared/time';
 import PageState from '../../../shared/components/PageState.vue';
+const route = useRoute();
+const noticeId = computed(() =>
+  typeof route.params.noticeId === 'string' ? route.params.noticeId : undefined,
+);
 const items = ref<NoticeSummary[]>([]);
 const loading = ref(false);
 const error = ref<ReturnType<typeof appError>>();
@@ -14,7 +19,9 @@ const page = ref(1);
 const loaded = ref(false);
 const detail = ref<NoticeDetail>();
 const detailError = ref('');
+const detailLoading = ref(false);
 const marking = ref(false);
+let detailRequest = 0;
 async function load(more = false) {
   const home = getData().memberHome;
   if (!home) {
@@ -36,14 +43,22 @@ async function load(more = false) {
   }
 }
 async function open(id: string) {
+  const request = ++detailRequest;
   const home = getData().memberHome;
-  if (!home) return;
+  detail.value = undefined;
   detailError.value = '';
+  detailLoading.value = Boolean(home);
+  if (!home) {
+    detailError.value = '当前客户端未接通通知服务';
+    return;
+  }
   try {
-    detail.value = await home.getNotice(id);
+    const notice = await home.getNotice(id);
+    if (request === detailRequest) detail.value = notice;
   } catch (e) {
-    detail.value = undefined;
-    detailError.value = appError(e).message;
+    if (request === detailRequest) detailError.value = appError(e).message;
+  } finally {
+    if (request === detailRequest) detailLoading.value = false;
   }
 }
 async function mark() {
@@ -58,16 +73,32 @@ async function mark() {
     const row = items.value.find((item) => item.id === current.id);
     if (row) row.read = true;
   } catch (e) {
-    const app = appError(e);
-    detailError.value =
-      app.kind === 'result-unknown'
-        ? app.message + '请重新打开通知核对，不要自动重发。'
-        : app.message;
+    if (detail.value?.id === current.id) {
+      const app = appError(e);
+      detailError.value =
+        app.kind === 'result-unknown'
+          ? app.message + '请重新打开通知核对，不要自动重发。'
+          : app.message;
+    }
   } finally {
     marking.value = false;
   }
 }
-onMounted(() => void load());
+watch(
+  noticeId,
+  (id) => {
+    if (id) {
+      void open(id);
+      return;
+    }
+    detailRequest++;
+    detail.value = undefined;
+    detailError.value = '';
+    detailLoading.value = false;
+    if (!loaded.value && !loading.value) void load();
+  },
+  { immediate: true },
+);
 </script>
 <template>
   <div class="page">
@@ -75,7 +106,9 @@ onMounted(() => void load());
       <h1>通知</h1>
       <p class="muted">打开通知不会自动标成已读。微信订阅需要官方模板编号，这里不能代为订阅。</p>
     </div>
+    <router-link v-if="noticeId" to="/my/notices">返回通知列表</router-link>
     <page-state
+      v-else
       :loading="loading && !items.length"
       :error="items.length ? undefined : error"
       :empty="loaded && !items.length"
@@ -89,7 +122,10 @@ onMounted(() => void load());
         </button>
       </section>
     </page-state>
-    <van-button v-if="hasMore" plain :loading="loading" @click="load(true)">加载更多</van-button>
+    <van-button v-if="!noticeId && hasMore" plain :loading="loading" @click="load(true)">
+      加载更多
+    </van-button>
+    <p v-if="detailLoading" role="status">正在加载通知</p>
     <section v-if="detail" class="panel">
       <h2>{{ detail.title }}</h2>
       <p class="muted">
