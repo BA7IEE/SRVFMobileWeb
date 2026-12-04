@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { Button as VanButton, showConfirmDialog, showDialog } from 'vant';
 import { getData } from '../../../data';
@@ -11,13 +11,13 @@ import RegistrationResult from '../../../shared/components/RegistrationResult.vu
 import StatusBadge from '../../../shared/components/StatusBadge.vue';
 import { beijing } from '../../../shared/time';
 import { appError } from '../../../shared/errors';
+import { registrationWindowMessage } from '../../../shared/registration-window';
 const id = String(useRoute().params.activityId);
 const auth = useAuth();
 const h5 = __H5__;
 let active = true;
-onUnmounted(() => {
-  active = false;
-});
+const now = ref(Date.now());
+let registrationTimer: ReturnType<typeof setTimeout> | undefined;
 const actionError = ref('');
 const pending = ref(false);
 const { data, loading, error, load } = useResource(async () => {
@@ -28,7 +28,59 @@ const { data, loading, error, load } = useResource(async () => {
   ]);
   return { activity, result, insurance };
 });
-onMounted(() => void load());
+const activity = computed(() => data.value?.activity);
+const windowBlock = computed(() =>
+  h5 && activity.value
+    ? registrationWindowMessage(
+        activity.value.registrationDeadline,
+        activity.value.endAt,
+        now.value,
+      )
+    : undefined,
+);
+const invitation = computed(() => {
+  const invite = activity.value?.registrationInvite;
+  return invite && !windowBlock.value && Date.parse(invite.expiresAt) > now.value
+    ? invite
+    : undefined;
+});
+const registrationMessage = computed(() => {
+  const current = activity.value;
+  if (!current) return undefined;
+  if (windowBlock.value) return windowBlock.value;
+  if (current.registration.state !== 'allowed') return current.registration.reason;
+  if (current.registrationInvite && !invitation.value && !current.publicRegistrationOpen)
+    return '邀请已过期，请联系活动负责人。';
+  return undefined;
+});
+const displayedPhase = computed(() => {
+  const current = activity.value;
+  if (current?.phase !== 'open') return current?.phase ?? 'published';
+  if (h5 && now.value > Date.parse(current.endAt)) return 'ended';
+  return registrationMessage.value ? 'closed' : 'open';
+});
+function updateRegistrationTime() {
+  clearTimeout(registrationTimer);
+  now.value = Date.now();
+  const current = activity.value;
+  if (!h5 || !current || current.registration.state !== 'allowed') return;
+  const deadlines = [Date.parse(current.endAt) + 1];
+  if (current.registrationDeadline) deadlines.push(Date.parse(current.registrationDeadline) + 1);
+  if (current.registrationInvite) deadlines.push(Date.parse(current.registrationInvite.expiresAt));
+  const next = Math.min(...deadlines.filter((deadline) => deadline > now.value));
+  if (Number.isFinite(next))
+    registrationTimer = setTimeout(updateRegistrationTime, Math.min(next - now.value, 2 ** 31 - 1));
+}
+watch(activity, updateRegistrationTime);
+onMounted(() => {
+  if (h5) document.addEventListener('visibilitychange', updateRegistrationTime);
+  void load();
+});
+onUnmounted(() => {
+  active = false;
+  clearTimeout(registrationTimer);
+  if (h5) document.removeEventListener('visibilitychange', updateRegistrationTime);
+});
 async function cancel() {
   if (pending.value) return;
   pending.value = true;
@@ -76,14 +128,11 @@ function share() {
             <span class="detail-type">{{ data.activity.type }}</span><status-badge>{{
               {
                 published: '已发布',
-                open:
-                  data.activity.publicRegistrationOpen || !data.activity.registrationInvite
-                    ? '开放报名'
-                    : '受邀报名',
+                open: data.activity.publicRegistrationOpen || !invitation ? '开放报名' : '受邀报名',
                 closed: '报名截止',
                 ended: '已结束',
                 cancelled: '已取消',
-              }[data.activity.phase]
+              }[displayedPhase]
             }}</status-badge>
           </div>
           <h1 id="activity-detail-title">{{ data.activity.title }}</h1>
@@ -146,14 +195,18 @@ function share() {
         </section>
         <div class="action-bar detail-actions">
           <p v-if="actionError" class="error action-hint" role="alert">{{ actionError }}</p>
-          <p v-if="data.activity.registration.state !== 'allowed'" class="notice action-hint">
-            {{ data.activity.registration.reason }}
+          <p v-if="registrationMessage" class="notice action-hint">
+            {{ registrationMessage }}
           </p>
           <p v-else-if="data.insurance.status !== 'eligible'" class="notice action-hint">
             请先处理上方保险条件，再继续报名。
           </p>
           <p
-            v-if="data.activity.publicRegistrationOpen && data.activity.registrationInviteReason"
+            v-if="
+              data.activity.publicRegistrationOpen &&
+              !registrationMessage &&
+              data.activity.registrationInviteReason
+            "
             class="notice action-hint"
           >
             {{ data.activity.registrationInviteReason }}
@@ -174,16 +227,13 @@ function share() {
             </button></template
           ><template v-else
             ><van-button
-              v-if="data.activity.publicRegistrationOpen || !data.activity.registrationInvite"
+              v-if="data.activity.publicRegistrationOpen || !invitation"
               type="primary"
-              :disabled="
-                data.activity.registration.state !== 'allowed' ||
-                data.insurance.status !== 'eligible'
-              "
+              :disabled="Boolean(registrationMessage) || data.insurance.status !== 'eligible'"
               :to="{ name: 'register', params: { activityId: id } }"
               >报名参加</van-button
             ><van-button
-              v-if="data.activity.registrationInvite"
+              v-if="invitation"
               :type="data.activity.publicRegistrationOpen ? 'default' : 'primary'"
               :disabled="data.insurance.status !== 'eligible'"
               :to="{ name: 'register-invitation', params: { activityId: id } }"
