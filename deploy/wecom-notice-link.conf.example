@@ -1,6 +1,17 @@
-# Include in the app.srvf.team server block that already serves H5 at /h5/.
-# The backend sends existing WeCom cards to /notifications/<notificationId>.
+# Include in the HTTPS server that already serves H5 at /h5/.
+# Replace __SRVF_H5_RELEASE__ with the deployed H5 commit identifier.
+# Keep previous hashed assets available during a release so open tabs can still load chunks.
+set $srvf_h5_notice_release __SRVF_H5_RELEASE__;
+set $srvf_h5_entry_cache_control "";
+if ($uri ~ "^/h5/(?:index\.html)?$") {
+    set $srvf_h5_entry_cache_control "no-store";
+}
+add_header Cache-Control $srvf_h5_entry_cache_control always;
+
+# Existing WeCom cards point to the backend's fixed notification path.
+# The release query selects a fresh H5 entry even when the unversioned URL is cached.
 location ~ "^/notifications/(?<srvf_notice_id>[A-Za-z0-9_-]{1,64})$" {
     absolute_redirect off;
-    return 302 "/h5/#/my/notices/$srvf_notice_id";
+    add_header Cache-Control "no-store" always;
+    return 302 "/h5/?release=$srvf_h5_notice_release#/my/notices/$srvf_notice_id";
 }
