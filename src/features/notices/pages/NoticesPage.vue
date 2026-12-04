@@ -7,10 +7,14 @@ import type { NoticeDetail, NoticeSummary } from '../../../data/models';
 import { appError, fail } from '../../../shared/errors';
 import { beijing } from '../../../shared/time';
 import PageState from '../../../shared/components/PageState.vue';
+import { useAuth } from '../../auth/store';
+import { noticeReadReceipts } from '../read-receipts';
 const route = useRoute();
+const auth = useAuth();
 const noticeId = computed(() =>
   typeof route.params.noticeId === 'string' ? route.params.noticeId : undefined,
 );
+const receipts = computed(() => (auth.session ? noticeReadReceipts(auth) : undefined));
 const items = ref<NoticeSummary[]>([]);
 const loading = ref(false);
 const error = ref<ReturnType<typeof appError>>();
@@ -20,8 +24,10 @@ const loaded = ref(false);
 const detail = ref<NoticeDetail>();
 const detailError = ref('');
 const detailLoading = ref(false);
-const marking = ref(false);
 let detailRequest = 0;
+function isRead(notice: NoticeSummary) {
+  return notice.read || receipts.value?.get(notice.id) === 'confirmed';
+}
 async function load(more = false) {
   const home = getData().memberHome;
   if (!home) {
@@ -64,15 +70,16 @@ async function open(id: string) {
 async function mark() {
   const home = getData().memberHome;
   const current = detail.value;
-  if (!home || !current || marking.value || current.read) return;
-  marking.value = true;
+  const sessionReceipts = receipts.value;
+  if (!home || !current || !sessionReceipts || sessionReceipts.has(current.id) || current.read)
+    return;
+  sessionReceipts.set(current.id, 'pending');
   detailError.value = '';
   try {
     await home.markNoticeRead(current.id);
-    current.read = true;
-    const row = items.value.find((item) => item.id === current.id);
-    if (row) row.read = true;
+    sessionReceipts.set(current.id, 'confirmed');
   } catch (e) {
+    sessionReceipts.delete(current.id);
     if (detail.value?.id === current.id) {
       const app = appError(e);
       detailError.value =
@@ -80,8 +87,6 @@ async function mark() {
           ? app.message + '请重新打开通知核对，不要自动重发。'
           : app.message;
     }
-  } finally {
-    marking.value = false;
   }
 }
 watch(
@@ -118,7 +123,7 @@ watch(
       <section class="panel notice-list">
         <button v-for="item in items" :key="item.id" class="notice-row" @click="open(item.id)">
           <span class="notice-title">{{ item.pinned ? '置顶 · ' : '' }}{{ item.title }}</span>
-          <span class="notice-meta">{{ item.read ? '已读' : '未读' }}</span>
+          <span class="notice-meta">{{ isRead(item) ? '已读' : '未读' }}</span>
         </button>
       </section>
     </page-state>
@@ -132,7 +137,11 @@ watch(
         {{ detail.kind }}<span v-if="detail.publishedAt"> · {{ beijing(detail.publishedAt) }}</span>
       </p>
       <p class="long-text">{{ detail.body }}</p>
-      <van-button v-if="!detail.read" type="primary" :loading="marking" @click="mark"
+      <van-button
+        v-if="!isRead(detail)"
+        type="primary"
+        :loading="receipts?.get(detail.id) === 'pending'"
+        @click="mark"
         >标为已读</van-button
       >
       <p v-else class="success" role="status">已读</p>
