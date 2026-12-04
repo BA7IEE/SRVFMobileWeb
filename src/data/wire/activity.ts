@@ -50,6 +50,10 @@ export function activityDetail(value: unknown) {
             return {
               id: pathId(text(invitation.invitationId)),
               scope: enumValue(invitation.scope, ['activity', 'session', 'position']),
+              sessionId:
+                invitation.sessionId == null ? undefined : pathId(text(invitation.sessionId)),
+              positionId:
+                invitation.positionId == null ? undefined : pathId(text(invitation.positionId)),
               status: enumValue(invitation.status, [
                 'pending',
                 'accepted',

@@ -53,8 +53,16 @@ export function connectMember(ports: Ports, wire: ReturnType<typeof createWire>)
         invite.status === 'pending' &&
         Date.parse(invite.expiresAt) > Date.now(),
     );
-    const activityInvites = pending.filter((invite) => invite.scope === 'activity');
-    const registrationInvite = activityInvites.length === 1 ? activityInvites[0] : undefined;
+    const invite = pending.length === 1 ? pending[0] : undefined;
+    const session = d.sessions.find((entry) => entry.id === invite?.sessionId);
+    const targetMatches =
+      invite?.scope === 'activity'
+        ? !invite.sessionId && !invite.positionId
+        : invite?.scope === 'session'
+          ? Boolean(session) && !invite.positionId
+          : invite?.scope === 'position' &&
+            session?.positions.some((position) => position.id === invite.positionId);
+    const registrationInvite = targetMatches ? invite : undefined;
     const open = d.publicRegistrationOpen || Boolean(registrationInvite);
     return {
       ...item(d),
