@@ -59,12 +59,30 @@ function registrationBlock(activity: ActivityDetail) {
 }
 const { data, loading, error, load } = useResource(async () => {
   const generation = ++formLoad;
-  const [activity, form, insurance, existing] = await Promise.all([
+  const [activity, fullForm, insurance, existing] = await Promise.all([
     getData().activities.getDetail(id),
     getData().registrations.getForm(id),
     getData().insurance.getEligibilityForActivity(id),
     getData().registrations.getResult(id),
   ]);
+  const invite = acceptingInvite ? activity.registrationInvite : undefined;
+  const form = invite?.sessionId
+    ? {
+        ...fullForm,
+        sessions: fullForm.sessions
+          .filter(
+            (session) =>
+              session.id === invite.sessionId &&
+              (!invite.positionId || session.positions.some((row) => row.id === invite.positionId)),
+          )
+          .map((session) => ({
+            ...session,
+            positions: invite.positionId
+              ? session.positions.filter((row) => row.id === invite.positionId)
+              : session.positions,
+          })),
+      }
+    : fullForm;
   if (generation !== formLoad) return { activity, form, insurance, existing };
   if (existing?.status === 'submitted') result.value = existing;
   const previous = rejectedForm.value;
@@ -101,7 +119,6 @@ const { data, loading, error, load } = useResource(async () => {
     errors.value = {};
     errorMessage.value = '已获取当前定义，请核对题目与场次后再次确认。';
   }
-  const invite = acceptingInvite ? activity.registrationInvite : undefined;
   draftKey = `${actorId}:${id}:${form.version}${invite ? ':' + invite.id : ''}`;
   if (previous) {
     saveDraft(draftKey, { answers: answers.value, preferences: preferences.value });
@@ -115,7 +132,16 @@ const { data, loading, error, load } = useResource(async () => {
   return { activity, form, insurance, existing };
 });
 onMounted(() => void load());
-const unavailable = computed(() => (data.value ? registrationBlock(data.value.activity) : ''));
+const unavailable = computed(() => {
+  if (!data.value) return;
+  const { activity, form } = data.value;
+  return (
+    registrationBlock(activity) ??
+    (acceptingInvite && activity.registrationInvite?.sessionId && form.sessions.length !== 1
+      ? '邀请指定的场次或岗位已变化，请返回活动详情。'
+      : undefined)
+  );
+});
 const canSubmit = computed(
   () =>
     data.value !== undefined &&
@@ -319,7 +345,11 @@ onUnmounted(() => {
           <p class="muted">
             {{
               acceptingInvite
-                ? '请核对场次与岗位后接受邀请。'
+                ? data.activity.registrationInvite?.positionId
+                  ? '请核对邀请指定的场次与岗位。'
+                  : data.activity.registrationInvite?.sessionId
+                    ? '请在邀请指定的场次内选择岗位。'
+                    : '请核对场次与岗位后接受邀请。'
                 : '按场次报名，提交后查看各场次结果。'
             }}
           </p>

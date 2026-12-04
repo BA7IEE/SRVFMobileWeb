@@ -56,7 +56,15 @@ export function connectMember(ports: Ports, wire: ReturnType<typeof createWire>)
     const openWindow = !timeBlock && d.phase !== 'ended';
     const publicRegistrationOpen = openWindow && d.publicRegistrationOpen;
     const invite = pending.length === 1 ? pending[0] : undefined;
-    const registrationInvite = openWindow && invite?.scope === 'activity' ? invite : undefined;
+    const session = d.sessions.find((entry) => entry.id === invite?.sessionId);
+    const targetMatches =
+      invite?.scope === 'activity'
+        ? !invite.sessionId && !invite.positionId
+        : invite?.scope === 'session'
+          ? Boolean(session) && !invite.positionId
+          : invite?.scope === 'position' &&
+            session?.positions.some((position) => position.id === invite.positionId);
+    const registrationInvite = openWindow && targetMatches ? invite : undefined;
     const registrationInviteReason =
       openWindow && pending.length && !registrationInvite
         ? '当前邀请无法在此确认，请联系活动负责人。'

@@ -184,6 +184,40 @@ describe('H5 已有契约的队员表面', () => {
     expect(fetchFixture).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ['session', null],
+    ['position', 'position-aid'],
+  ])('仅开启目标仍可见的 %s 邀请', async (scope, positionId) => {
+    const invitation = { ...pendingInvite, scope, sessionId: 'session-morning', positionId };
+    fetchFixture
+      .mockResolvedValueOnce(
+        reply({
+          ...openActivity,
+          publicRegistrationOpen: false,
+          myInvitations: [invitation],
+        }),
+      )
+      .mockResolvedValueOnce(
+        reply({
+          ...openActivity,
+          publicRegistrationOpen: false,
+          myInvitations: [{ ...invitation, sessionId: 'missing-session' }],
+        }),
+      );
+    const detail = await ports.activities.getDetail('activity-wire');
+    expect(detail).toMatchObject({
+      registration: { state: 'allowed' },
+      registrationInvite: {
+        id: pendingInvite.invitationId,
+        sessionId: 'session-morning',
+        positionId: positionId ?? undefined,
+      },
+    });
+    const missing = await ports.activities.getDetail('activity-wire');
+    expect(missing.registration.state).toBe('denied');
+    expect(missing.registrationInvite).toBeUndefined();
+  });
+
   it('取消报名先按活动找到可取消记录，再以报名编号提交且不自动重发', async () => {
     fetchFixture
       .mockResolvedValueOnce(reply(page([registration])))

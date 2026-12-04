@@ -84,7 +84,12 @@ export type ActivityDetail = ActivityListItem & {
   registration: ActionAvailability;
   publicRegistrationOpen?: boolean;
   registrationInviteReason?: string;
-  registrationInvite?: { id: string; expiresAt: string };
+  registrationInvite?: {
+    id: string;
+    expiresAt: string;
+    sessionId?: string;
+    positionId?: string;
+  };
   canEdit: boolean;
   canCancel: boolean;
   historical: boolean;
