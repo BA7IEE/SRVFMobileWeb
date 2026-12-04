@@ -80,7 +80,10 @@ export type ActivityDetail = ActivityListItem & {
   qualification?: Qualification;
   sessions: SessionInfo[];
   description: string;
+  registrationDeadline?: string | null;
   registration: ActionAvailability;
+  publicRegistrationOpen?: boolean;
+  registrationInviteReason?: string;
   registrationInvite?: {
     id: string;
     expiresAt: string;

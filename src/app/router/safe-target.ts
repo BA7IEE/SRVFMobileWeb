@@ -9,7 +9,7 @@ export function safeTarget(value: unknown): string {
   const id = '[a-zA-Z0-9_-]{1,64}';
   const patterns = [
     /^\/activities$/,
-    new RegExp(`^/activities/${id}(?:/register|/sessions/${id}/attendance)?$`),
+    new RegExp(`^/activities/${id}(?:/register(?:/invitation)?|/sessions/${id}/attendance)?$`),
     /^\/my(?:\/(?:activities|insurance|participation|notices|certificates|contents|team-join)(?:\/[a-zA-Z0-9_-]{1,64})?)?$/,
     new RegExp(`^/managed/activities(?:/${id}/(?:registrations|onsite(?:/people)?))?$`),
   ];
@@ -27,7 +27,8 @@ export function hasInAppHistory(back: unknown) {
 
 export function parentTarget(path: string): string {
   const safe = safeTarget(path);
-  if (/^\/activities\/[^/]+\/register$/.test(safe)) return safe.replace(/\/register$/, '');
+  if (/^\/activities\/[^/]+\/register(?:\/invitation)?$/.test(safe))
+    return safe.replace(/\/register(?:\/invitation)?$/, '');
   if (safe.endsWith('/attendance')) return '/my/activities';
   if (/^\/activities\/[^/]+$/.test(safe)) return '/activities';
   if (safe.endsWith('/onsite/people')) return safe.replace(/\/people$/, '');

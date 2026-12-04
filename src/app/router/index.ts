@@ -32,6 +32,12 @@ export const router = createRouter({
       meta: { title: '活动报名' },
     },
     {
+      path: '/activities/:activityId/register/invitation',
+      name: 'register-invitation',
+      component: () => import('../../features/registrations/pages/RegisterPage.vue'),
+      meta: { title: '接受活动邀请' },
+    },
+    {
       path: '/my/activities',
       name: 'my-activities',
       component: () => import('../../features/registrations/pages/MyActivitiesPage.vue'),

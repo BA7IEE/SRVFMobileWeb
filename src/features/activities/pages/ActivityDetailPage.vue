@@ -76,7 +76,10 @@ function share() {
             <span class="detail-type">{{ data.activity.type }}</span><status-badge>{{
               {
                 published: '已发布',
-                open: data.activity.registrationInvite ? '受邀报名' : '开放报名',
+                open:
+                  data.activity.publicRegistrationOpen || !data.activity.registrationInvite
+                    ? '开放报名'
+                    : '受邀报名',
                 closed: '报名截止',
                 ended: '已结束',
                 cancelled: '已取消',
@@ -149,6 +152,12 @@ function share() {
           <p v-else-if="data.insurance.status !== 'eligible'" class="notice action-hint">
             请先处理上方保险条件，再继续报名。
           </p>
+          <p
+            v-if="data.activity.publicRegistrationOpen && data.activity.registrationInviteReason"
+            class="notice action-hint"
+          >
+            {{ data.activity.registrationInviteReason }}
+          </p>
           <template v-if="data.result?.status === 'submitted'"
             ><van-button type="primary" to="/my/activities">查看我的活动</van-button
             ><van-button
@@ -165,13 +174,20 @@ function share() {
             </button></template
           ><template v-else
             ><van-button
+              v-if="data.activity.publicRegistrationOpen || !data.activity.registrationInvite"
               type="primary"
               :disabled="
                 data.activity.registration.state !== 'allowed' ||
                 data.insurance.status !== 'eligible'
               "
               :to="{ name: 'register', params: { activityId: id } }"
-              >{{ data.activity.registrationInvite ? '接受邀请' : '报名参加' }}</van-button
+              >报名参加</van-button
+            ><van-button
+              v-if="data.activity.registrationInvite"
+              :type="data.activity.publicRegistrationOpen ? 'default' : 'primary'"
+              :disabled="data.insurance.status !== 'eligible'"
+              :to="{ name: 'register-invitation', params: { activityId: id } }"
+              >接受邀请</van-button
             ></template
           >
         </div>
