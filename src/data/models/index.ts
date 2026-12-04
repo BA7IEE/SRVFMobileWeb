@@ -229,17 +229,6 @@ export type CertificateRecord = {
   status: 'pending' | 'verified' | 'expired' | 'rejected';
   note: string | null;
 };
-export type SheetAttendance = {
-  id: string;
-  activityId: string;
-  title: string;
-  checkInAt: string;
-  checkOutAt: string;
-  hours: string;
-  points: string | null;
-  status: 'present' | 'late' | 'early_leave';
-  note: string | null;
-};
 export type NoticeSummary = {
   id: string;
   title: string;

@@ -232,7 +232,6 @@ export function connectMember(ports: Ports, wire: ReturnType<typeof createWire>)
   };
   ports.memberHome = {
     listCertificates: (page) => readPage(page, wire.listCertificates),
-    listAttendanceRecords: (page) => readPage(page, wire.listAttendanceRecords),
     listNotices: (page) => readPage(page, wire.listNotices),
     getNotice: wire.getNotice,
     markNoticeRead: wire.markNoticeRead,
