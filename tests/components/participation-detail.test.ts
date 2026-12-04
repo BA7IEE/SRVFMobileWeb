@@ -3,7 +3,10 @@ import { flushPromises, mount } from '@vue/test-utils';
 import ParticipationPage from '../../src/features/participation/pages/ParticipationPage.vue';
 import type { ParticipationRecord } from '../../src/data/models';
 import { fail } from '../../src/shared/errors';
-const context = vi.hoisted(() => ({ getRecordDetail: vi.fn() }));
+const context = vi.hoisted(() => ({
+  getRecordDetail: vi.fn(),
+  readRetiredRecords: vi.fn(),
+}));
 const record = (id: string): ParticipationRecord => ({
   id,
   title: '演示活动 ' + id,
@@ -15,6 +18,7 @@ const record = (id: string): ParticipationRecord => ({
 });
 vi.mock('../../src/data', () => ({
   getData: () => ({
+    memberHome: { listAttendanceRecords: context.readRetiredRecords },
     participation: {
       getSummary: async () => ({ hours: null, points: null, source: 'mock' }),
       listRecords: async () => [record('a'), record('b')],
@@ -24,6 +28,7 @@ vi.mock('../../src/data', () => ({
 }));
 beforeEach(() => {
   context.getRecordDetail.mockReset();
+  context.readRetiredRecords.mockReset();
   vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(() => {});
 });
 afterEach(() => vi.restoreAllMocks());
@@ -67,5 +72,16 @@ it('快速查看下一条、关闭或离页后，晚到的旧说明不覆盖当�
   expect(w.get('#participation-detail').text()).toContain('当前为演示认定结果');
   await w.get('#participation-detail .text-button').trigger('click');
   expect(w.find('#participation-detail').exists()).toBe(false);
+  w.unmount();
+});
+
+it('显示本人参与账本且不再读取退役的考勤单', async () => {
+  context.readRetiredRecords.mockResolvedValue({ items: [], page: 1, hasMore: false });
+  const w = mount(ParticipationPage);
+  await flushPromises();
+  expect(w.text()).toContain('正式认定汇总');
+  expect(w.text()).toContain('演示活动 a');
+  expect(context.readRetiredRecords).not.toHaveBeenCalled();
+  expect(w.text()).not.toContain('审核通过的考勤记录');
   w.unmount();
 });

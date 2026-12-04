@@ -95,7 +95,6 @@ export type Ports = {
   };
   memberHome?: {
     listCertificates(page?: number): Promise<M.PageResult<M.CertificateRecord>>;
-    listAttendanceRecords(page?: number): Promise<M.PageResult<M.SheetAttendance>>;
     listNotices(page?: number): Promise<M.PageResult<M.NoticeSummary>>;
     getNotice(id: string): Promise<M.NoticeDetail>;
     markNoticeRead(id: string): Promise<void>;

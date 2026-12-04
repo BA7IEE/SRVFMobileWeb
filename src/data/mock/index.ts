@@ -798,28 +798,6 @@ export function createMockPorts(): Ports {
           hasMore: false,
         };
       },
-      async listAttendanceRecords() {
-        requireActor();
-        await delay();
-        return {
-          items: [
-            {
-              id: 'sheet-demo',
-              activityId: 'act-history',
-              title: '合成历史活动',
-              checkInAt: timestamp(),
-              checkOutAt: timestamp(),
-              hours: '2.00',
-              points: '1.00',
-              status: 'present' as const,
-              note: null,
-            },
-          ],
-          total: 1,
-          page: 1,
-          hasMore: false,
-        };
-      },
       async listNotices() {
         requireActor();
         await delay();

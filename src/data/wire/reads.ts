@@ -363,32 +363,6 @@ export function createKnownReads(json: Json) {
         },
       );
     },
-    async listAttendanceRecords(pageNumber = 1) {
-      return page(
-        await json({
-          method: 'GET',
-          path:
-            '/api/app/v1/my/attendance-records' +
-            query({ page: integer(pageNumber, 1), pageSize: 20 }),
-          retry: 'safe-read',
-        }),
-        (item) => {
-          const o = object(item);
-          text(o.roleCode);
-          return {
-            id: text(o.id),
-            activityId: text(o.activityId),
-            title: text(o.activityTitle),
-            checkInAt: iso(o.checkInAt),
-            checkOutAt: iso(o.checkOutAt),
-            hours: decimalString(o.serviceHours),
-            points: o.contributionPoints === null ? null : decimalString(o.contributionPoints),
-            status: enumValue(o.attendanceStatusCode, ['present', 'late', 'early_leave']),
-            note: nullableText(o.note),
-          };
-        },
-      );
-    },
     async listNotices(pageNumber = 1) {
       return page(
         await json({
