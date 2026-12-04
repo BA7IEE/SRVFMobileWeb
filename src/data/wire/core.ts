@@ -116,6 +116,8 @@ const known: Record<number, { kind: ErrorKind; message: string }> = {
   50300: { kind: 'service-unavailable', message: '服务暂不可用' },
   10004: { kind: 'unauthenticated', message: '账号或密码错误' },
   10007: { kind: 'unauthenticated', message: '续期凭证失效，请重新登录' },
+  20148: { kind: 'not-found', message: '邀请已变化或不可用，请刷新活动详情' },
+  20149: { kind: 'conflict', message: '邀请已变化或不可用，请刷新活动详情' },
   26011: { kind: 'conflict', message: '保险版本已变化，请刷新核对' },
   20152: { kind: 'conflict', message: '活动分配方式与既有分配批次不一致' },
   21030: { kind: 'conflict', message: '报名记录当前状态不允许此操作' },

@@ -47,16 +47,30 @@ export function connectMember(ports: Ports, wire: ReturnType<typeof createWire>)
   };
   ports.activities.getDetail = async (id) => {
     const d = await wire.getActivity(id);
-    const open = d.publicRegistrationOpen;
+    const pending = d.myInvitations.filter(
+      (invite) =>
+        d.phase !== 'ended' &&
+        invite.status === 'pending' &&
+        Date.parse(invite.expiresAt) > Date.now(),
+    );
+    const activityInvites = pending.filter((invite) => invite.scope === 'activity');
+    const registrationInvite = activityInvites.length === 1 ? activityInvites[0] : undefined;
+    const open = d.publicRegistrationOpen || Boolean(registrationInvite);
     return {
       ...item(d),
       description: d.description ?? '',
       phase: d.phase === 'ended' ? 'ended' : open ? 'open' : 'closed',
       sessions: activityRegistrationForm(d).sessions,
       qualification: d.qualification,
+      registrationInvite,
       registration: open
         ? { state: 'allowed' }
-        : { state: 'denied', reason: '当前活动暂不可公开报名' },
+        : {
+            state: 'denied',
+            reason: pending.length
+              ? '当前邀请无法在此确认，请联系活动负责人。'
+              : '当前活动暂不可报名',
+          },
       historical: d.phase === 'ended',
       canEdit: false,
       canCancel: false,
@@ -183,12 +197,16 @@ export function connectMember(ports: Ports, wire: ReturnType<typeof createWire>)
     return scope && scope.attendance.state !== 'unknown' ? { title: scope.title, state } : null;
   };
   ports.registrations.submit = async (intent) => {
-    const receipt = await wire.register(intent.activityId, {
-      operationKey: intent.key,
-      formVersion: intent.formVersion,
-      preferences: intent.preferences,
-      answers: Object.entries(intent.answers).map(([fieldCode, value]) => ({ fieldCode, value })),
-    });
+    const receipt = await wire.register(
+      intent.activityId,
+      {
+        operationKey: intent.key,
+        formVersion: intent.formVersion,
+        preferences: intent.preferences,
+        answers: Object.entries(intent.answers).map(([fieldCode, value]) => ({ fieldCode, value })),
+      },
+      intent.invitationId,
+    );
     try {
       const row = (await own(intent.activityId)).find((r) => r.id === receipt.registrationId);
       if (row) return row;

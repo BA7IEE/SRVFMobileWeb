@@ -267,6 +267,7 @@ export function createWire(
           return envelope(response);
         }),
       );
+      if (o.id !== id) throw fail('contract-mismatch', '活动详情与当前活动不一致');
       return {
         ...directoryItem(o),
         ...activityDetail(o),
@@ -320,11 +321,13 @@ export function createWire(
         }),
       );
     },
-    async register(id: string, input: RegistrationCommand) {
+    async register(id: string, input: RegistrationCommand, invitationId?: string) {
       return registrationReceipt(
         await json({
           method: 'POST',
-          path: base(id) + '/registrations',
+          path: invitationId
+            ? '/api/app/v1/my/activity-invitations/' + pathId(invitationId) + '/accept'
+            : base(id) + '/registrations',
           body: registrationBody(input),
           retry: 'operation-key',
         }),

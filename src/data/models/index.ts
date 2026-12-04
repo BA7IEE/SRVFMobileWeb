@@ -81,6 +81,7 @@ export type ActivityDetail = ActivityListItem & {
   sessions: SessionInfo[];
   description: string;
   registration: ActionAvailability;
+  registrationInvite?: { id: string; expiresAt: string };
   canEdit: boolean;
   canCancel: boolean;
   historical: boolean;
@@ -113,6 +114,7 @@ export type RegistrationFormDefinition = {
 export type Preferences = { sessionId: string; positionIds: string[] }[];
 export type RegistrationIntent = {
   activityId: string;
+  invitationId?: string;
   key: string;
   formVersion: number | null;
   answers: Record<string, unknown>;

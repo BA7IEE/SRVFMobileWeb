@@ -165,9 +165,10 @@ async function submit() {
   busy.value = true;
   const generation = formLoad;
   const form = data.value.form;
+  const invite = data.value.activity.registrationInvite;
   try {
     await showConfirmDialog({
-      title: '确认提交报名',
+      title: invite ? '接受邀请并提交报名' : '确认提交报名',
       message: `${data.value.activity.title}\n${summary.value.join('\n\n')}\n\n提交只表示已收到，具体结果按场次展示。${mock ? '所有数据均为演示。' : ''}`,
     });
   } catch {
@@ -178,9 +179,15 @@ async function submit() {
     busy.value = false;
     return;
   }
+  if (invite && Date.parse(invite.expiresAt) <= Date.now()) {
+    errorMessage.value = '邀请已过期，请刷新活动详情或联系负责人。';
+    busy.value = false;
+    return;
+  }
   try {
     const received = await getData().registrations.submit({
       activityId: id,
+      ...(invite ? { invitationId: invite.id } : {}),
       key: key.value,
       formVersion: form.version,
       answers: answers.value,
@@ -286,7 +293,13 @@ onUnmounted(() => {
       ><template v-if="data"
         ><div class="page-intro">
           <h1>{{ data.activity.title }}</h1>
-          <p class="muted">按场次报名，提交后查看各场次结果。</p>
+          <p class="muted">
+            {{
+              data.activity.registrationInvite
+                ? '请核对场次与岗位后接受邀请。'
+                : '按场次报名，提交后查看各场次结果。'
+            }}
+          </p>
         </div>
         <template v-if="result"
           ><registration-result :result="result" links /><van-button

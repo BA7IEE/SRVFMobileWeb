@@ -76,7 +76,7 @@ function share() {
             <span class="detail-type">{{ data.activity.type }}</span><status-badge>{{
               {
                 published: '已发布',
-                open: '开放报名',
+                open: data.activity.registrationInvite ? '受邀报名' : '开放报名',
                 closed: '报名截止',
                 ended: '已结束',
                 cancelled: '已取消',
@@ -171,7 +171,7 @@ function share() {
                 data.insurance.status !== 'eligible'
               "
               :to="{ name: 'register', params: { activityId: id } }"
-              >报名参加</van-button
+              >{{ data.activity.registrationInvite ? '接受邀请' : '报名参加' }}</van-button
             ></template
           >
         </div>

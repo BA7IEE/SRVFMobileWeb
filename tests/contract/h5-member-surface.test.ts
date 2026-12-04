@@ -1,6 +1,7 @@
 // @vitest-environment-options {"url":"https://h5.example.test/"}
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createH5Ports } from '../../src/data/h5';
+import activityFixture from '../fixtures/activity-detail.v1.json';
 
 const at = '2099-05-01T00:00:00.000Z';
 const fetchFixture = vi.fn<(url: URL, init: RequestInit) => Promise<Response>>();
@@ -62,6 +63,90 @@ function calls() {
 }
 
 describe('H5 已有契约的队员表面', () => {
+  const pendingInvite = {
+    invitationId: 'invitation-one',
+    scope: 'activity',
+    status: 'pending',
+    expiresAt: at,
+  };
+
+  it('本人活动级邀请使用接受邀请端点，提交后读取同一份报名回执', async () => {
+    fetchFixture.mockResolvedValueOnce(
+      reply({
+        ...activityFixture.data,
+        id: 'activity-one',
+        publicRegistrationOpen: false,
+        myInvitations: [pendingInvite],
+      }),
+    );
+    const detail = await ports.activities.getDetail('activity-one');
+    expect(detail).toMatchObject({
+      registration: { state: 'allowed' },
+      registrationInvite: { id: 'invitation-one', expiresAt: at },
+    });
+    fetchFixture
+      .mockResolvedValueOnce(
+        reply(
+          {
+            registrationId: registration.id,
+            registrationRevisionId: 'revision-one',
+            revision: 1,
+            submittedAt: at,
+          },
+          201,
+        ),
+      )
+      .mockResolvedValueOnce(reply(page([registration])));
+    const preferences = [{ sessionId: 'session-morning', positionIds: ['position-aid'] }];
+    const result = await ports.registrations.submit({
+      activityId: detail.id,
+      invitationId: detail.registrationInvite?.id,
+      formVersion: null,
+      key: 'accept-invitation-1',
+      answers: {},
+      preferences,
+    });
+    expect(result.id).toBe(registration.id);
+    expect(calls()).toEqual([
+      ['GET', '/api/app/v1/activities/activity-one', undefined],
+      [
+        'POST',
+        '/api/app/v1/my/activity-invitations/invitation-one/accept',
+        { operationKey: 'accept-invitation-1', formVersion: null, answers: [], preferences },
+      ],
+      ['GET', '/api/app/v1/my/registrations?page=1&pageSize=20', undefined],
+    ]);
+  });
+
+  it.each(
+    [
+      [{ ...pendingInvite, expiresAt: '2000-01-01T00:00:00.000Z' }],
+      [{ ...pendingInvite, status: 'accepted' }],
+      [{ ...pendingInvite, scope: 'session' }],
+      [{ ...pendingInvite, scope: 'position' }],
+      [pendingInvite, { ...pendingInvite, invitationId: 'ambiguous' }],
+    ].map((invitations) => [invitations] as const),
+  )('过期、已用、范围不明确或冲突的邀请不开放受邀报名', async (invitations) => {
+    fetchFixture.mockResolvedValueOnce(
+      reply({ ...activityFixture.data, publicRegistrationOpen: false, myInvitations: invitations }),
+    );
+
+    const detail = await ports.activities.getDetail('activity-wire');
+    expect(detail.registration.state).toBe('denied');
+    expect(detail.registrationInvite).toBeUndefined();
+  });
+
+  it('活动详情编号不一致时拒绝使用返回的邀请', async () => {
+    fetchFixture.mockResolvedValueOnce(
+      reply({ ...activityFixture.data, myInvitations: [pendingInvite] }),
+    );
+    await expect(ports.activities.getDetail('other-activity')).rejects.toHaveProperty(
+      'kind',
+      'contract-mismatch',
+    );
+    expect(fetchFixture).toHaveBeenCalledTimes(1);
+  });
+
   it('取消报名先按活动找到可取消记录，再以报名编号提交且不自动重发', async () => {
     fetchFixture
       .mockResolvedValueOnce(reply(page([registration])))
