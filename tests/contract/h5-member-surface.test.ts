@@ -126,7 +126,10 @@ describe('H5 已有契约的队员表面', () => {
       [{ ...pendingInvite, scope: 'session' }],
       [{ ...pendingInvite, scope: 'position' }],
       [pendingInvite, { ...pendingInvite, invitationId: 'ambiguous' }],
-      [pendingInvite, { ...pendingInvite, scope: 'position', invitationId: 'invitation-other-scope' }],
+      [
+        pendingInvite,
+        { ...pendingInvite, scope: 'position', invitationId: 'invitation-other-scope' },
+      ],
     ].map((invitations) => [invitations] as const),
   )('过期、已用、范围不明确或冲突的邀请不开放受邀报名', async (invitations) => {
     fetchFixture.mockResolvedValueOnce(
