@@ -6,6 +6,7 @@ import { getData } from '../../../data';
 import { useAuth } from '../../auth/store';
 import { useResource } from '../../../shared/composables/resource';
 import type {
+  ActivityDetail,
   Preferences,
   RegistrationFormDefinition,
   RegistrationResult as Result,
@@ -14,6 +15,7 @@ import { questionError, preferenceError, safeField } from '../../../shared/valid
 import { qualificationAllowsSelection, qualificationMessage } from '../../../shared/qualification';
 import { appError, RegistrationFormVersionError } from '../../../shared/errors';
 import { beijing } from '../../../shared/time';
+import { registrationWindowMessage } from '../../../shared/registration-window';
 import { getDraft, saveDraft, clearDraft } from '../drafts';
 import PageState from '../../../shared/components/PageState.vue';
 import DynamicQuestions from '../../../shared/components/DynamicQuestions.vue';
@@ -22,7 +24,9 @@ import InsuranceRequirementCard from '../../../shared/components/InsuranceRequir
 import RegistrationResult from '../../../shared/components/RegistrationResult.vue';
 const mock = __MOCK__;
 const auth = useAuth();
-const id = String(useRoute().params.activityId);
+const route = useRoute();
+const id = String(route.params.activityId);
+const acceptingInvite = route.name === 'register-invitation';
 const actorId = auth.member?.id;
 let formLoad = 0;
 let active = true;
@@ -38,14 +42,47 @@ const dirty = ref(false);
 const key = ref(crypto.randomUUID());
 let draftKey = '';
 let baseline = '';
+function registrationBlock(activity: ActivityDetail) {
+  if (activity.registration.state !== 'allowed') return activity.registration.reason;
+  if (__H5__) {
+    const closed = registrationWindowMessage(activity.registrationDeadline, activity.endAt);
+    if (closed) return closed;
+    if (acceptingInvite) {
+      if (!activity.registrationInvite)
+        return activity.registrationInviteReason ?? '当前邀请已不可用，请返回活动详情。';
+      if (Date.parse(activity.registrationInvite.expiresAt) <= Date.now())
+        return '邀请已过期，请刷新活动详情或联系负责人。';
+    } else if (!activity.publicRegistrationOpen) {
+      return '本活动未开放普通报名，请返回活动详情。';
+    }
+  }
+}
 const { data, loading, error, load } = useResource(async () => {
   const generation = ++formLoad;
-  const [activity, form, insurance, existing] = await Promise.all([
+  const [activity, fullForm, insurance, existing] = await Promise.all([
     getData().activities.getDetail(id),
     getData().registrations.getForm(id),
     getData().insurance.getEligibilityForActivity(id),
     getData().registrations.getResult(id),
   ]);
+  const invite = acceptingInvite ? activity.registrationInvite : undefined;
+  const form = invite?.sessionId
+    ? {
+        ...fullForm,
+        sessions: fullForm.sessions
+          .filter(
+            (session) =>
+              session.id === invite.sessionId &&
+              (!invite.positionId || session.positions.some((row) => row.id === invite.positionId)),
+          )
+          .map((session) => ({
+            ...session,
+            positions: invite.positionId
+              ? session.positions.filter((row) => row.id === invite.positionId)
+              : session.positions,
+          })),
+      }
+    : fullForm;
   if (generation !== formLoad) return { activity, form, insurance, existing };
   if (existing?.status === 'submitted') result.value = existing;
   const previous = rejectedForm.value;
@@ -82,7 +119,7 @@ const { data, loading, error, load } = useResource(async () => {
     errors.value = {};
     errorMessage.value = '已获取当前定义，请核对题目与场次后再次确认。';
   }
-  draftKey = `${actorId}:${id}:${form.version}`;
+  draftKey = `${actorId}:${id}:${form.version}${invite ? ':' + invite.id : ''}`;
   if (previous) {
     saveDraft(draftKey, { answers: answers.value, preferences: preferences.value });
   } else {
@@ -95,9 +132,20 @@ const { data, loading, error, load } = useResource(async () => {
   return { activity, form, insurance, existing };
 });
 onMounted(() => void load());
+const unavailable = computed(() => {
+  if (!data.value) return;
+  const { activity, form } = data.value;
+  return (
+    registrationBlock(activity) ??
+    (acceptingInvite && activity.registrationInvite?.sessionId && form.sessions.length !== 1
+      ? '邀请指定的场次或岗位已变化，请返回活动详情。'
+      : undefined)
+  );
+});
 const canSubmit = computed(
   () =>
-    data.value?.activity.registration.state === 'allowed' &&
+    data.value !== undefined &&
+    !unavailable.value &&
     qualificationAllowsSelection(data.value?.form.qualification) &&
     data.value.insurance.status === 'eligible' &&
     !rejectedForm.value &&
@@ -151,7 +199,8 @@ function updateAnswers(next: Record<string, unknown>) {
 async function submit() {
   if (!canSubmit.value || !data.value) return;
   errors.value = {};
-  errorMessage.value = '';
+  errorMessage.value = registrationBlock(data.value.activity) ?? '';
+  if (errorMessage.value) return;
   for (const q of data.value.form.questions) {
     const e = questionError(q, answers.value[q.code]);
     if (e) errors.value[q.code] = e;
@@ -165,9 +214,10 @@ async function submit() {
   busy.value = true;
   const generation = formLoad;
   const form = data.value.form;
+  const invite = acceptingInvite ? data.value.activity.registrationInvite : undefined;
   try {
     await showConfirmDialog({
-      title: '确认提交报名',
+      title: invite ? '接受邀请并提交报名' : '确认提交报名',
       message: `${data.value.activity.title}\n${summary.value.join('\n\n')}\n\n提交只表示已收到，具体结果按场次展示。${mock ? '所有数据均为演示。' : ''}`,
     });
   } catch {
@@ -178,9 +228,15 @@ async function submit() {
     busy.value = false;
     return;
   }
+  errorMessage.value = registrationBlock(data.value.activity) ?? '';
+  if (errorMessage.value) {
+    busy.value = false;
+    return;
+  }
   try {
     const received = await getData().registrations.submit({
       activityId: id,
+      ...(invite ? { invitationId: invite.id } : {}),
       key: key.value,
       formVersion: form.version,
       answers: answers.value,
@@ -286,7 +342,17 @@ onUnmounted(() => {
       ><template v-if="data"
         ><div class="page-intro">
           <h1>{{ data.activity.title }}</h1>
-          <p class="muted">按场次报名，提交后查看各场次结果。</p>
+          <p class="muted">
+            {{
+              acceptingInvite
+                ? data.activity.registrationInvite?.positionId
+                  ? '请核对邀请指定的场次与岗位。'
+                  : data.activity.registrationInvite?.sessionId
+                    ? '请在邀请指定的场次内选择岗位。'
+                    : '请核对场次与岗位后接受邀请。'
+                : '按场次报名，提交后查看各场次结果。'
+            }}
+          </p>
         </div>
         <template v-if="result"
           ><registration-result :result="result" links /><van-button
@@ -297,7 +363,11 @@ onUnmounted(() => {
           ></template
         >
         <template v-else
-          ><insurance-requirement-card :eligibility="data.insurance" :activity-id="id" />
+          ><insurance-requirement-card
+            :eligibility="data.insurance"
+            :activity-id="id"
+            :invitation="acceptingInvite"
+          />
           <p class="notice">
             {{
               mock ? '只填写合成演示资料。' : ''
@@ -375,7 +445,7 @@ onUnmounted(() => {
             </section>
             <div class="action-bar form-action-bar">
               <p v-if="!canSubmit && !busy && !unknown && !rejectedForm" class="help action-hint">
-                报名条件尚未满足，请先核对活动和保险。
+                {{ unavailable || '报名条件尚未满足，请先核对活动和保险。' }}
               </p>
               <van-button
                 native-type="submit"

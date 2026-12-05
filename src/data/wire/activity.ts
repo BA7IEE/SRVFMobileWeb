@@ -1,4 +1,4 @@
-import { array, bool, enumValue, finite, integer, iso, object, text } from './core';
+import { array, bool, enumValue, finite, integer, iso, object, pathId, text } from './core';
 import { readForm } from './reads';
 import { fail } from '../../shared/errors';
 import type { Qualification, RegistrationFormDefinition, Question } from '../models';
@@ -42,6 +42,28 @@ export function activityDetail(value: unknown) {
     requiresInsurance: bool(o.requiresInsurance),
     publicRegistrationOpen:
       o.publicRegistrationOpen === undefined ? false : bool(o.publicRegistrationOpen),
+    myInvitations:
+      o.myInvitations === undefined
+        ? []
+        : array(o.myInvitations).map((value) => {
+            const invitation = object(value);
+            return {
+              id: pathId(text(invitation.invitationId)),
+              scope: enumValue(invitation.scope, ['activity', 'session', 'position']),
+              sessionId:
+                invitation.sessionId == null ? undefined : pathId(text(invitation.sessionId)),
+              positionId:
+                invitation.positionId == null ? undefined : pathId(text(invitation.positionId)),
+              status: enumValue(invitation.status, [
+                'pending',
+                'accepted',
+                'declined',
+                'revoked',
+                'expired',
+              ]),
+              expiresAt: iso(invitation.expiresAt),
+            };
+          }),
     qualification: qualification(o.qualification),
     registrationForm: readForm(o.registrationForm),
     phase: enumValue(o.phase, ['upcoming', 'ongoing', 'ended']),

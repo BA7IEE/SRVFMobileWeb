@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   activityWorkStatus,
-  attendanceStatusLabel,
   certificateStatusLabel,
   noticeKindLabel,
   rosterStatusLabel,
@@ -17,7 +16,6 @@ describe('状态中文', () => {
     expect(rosterStatusLabel('unknown-code')).toBe('状态待确认');
     expect(activityWorkStatus('completed', null)).toBe('已完成');
     expect(activityWorkStatus('published', 'pending')).toBe('待发布审核');
-    expect(attendanceStatusLabel('early_leave')).toBe('早退');
     expect(certificateStatusLabel('verified')).toBe('已核验');
   });
   it('入队门槛和通知类型使用说明，未知项不回显原码', () => {

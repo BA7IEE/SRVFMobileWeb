@@ -11,11 +11,6 @@ const work: Record<string, string> = {
   cancelled: '已取消',
   completed: '已完成',
 };
-const attendance: Record<string, string> = {
-  present: '正常到场',
-  late: '迟到',
-  early_leave: '早退',
-};
 const certificate: Record<string, string> = {
   pending: '待核验',
   verified: '已核验',
@@ -50,9 +45,6 @@ export function rosterStatusLabel(status: string) {
 export function activityWorkStatus(status: string, review: string | null) {
   if (review === 'pending') return '待发布审核';
   return work[status] ?? '状态待确认';
-}
-export function attendanceStatusLabel(status: string) {
-  return attendance[status] ?? '状态待确认';
 }
 export function certificateStatusLabel(status: string) {
   return certificate[status] ?? '状态待确认';

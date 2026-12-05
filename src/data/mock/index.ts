@@ -472,7 +472,14 @@ export function createMockPorts(): Ports {
       },
       async getMyActivities() {
         await delay();
-        return clone(myResults());
+        return clone(
+          myResults().map((result) => {
+            const activity = activities.find((row) => row.id === result.activityId);
+            if (!activity) return result;
+            const { startAt, endAt, location } = activity;
+            return { ...result, schedule: { startAt, endAt, location } };
+          }),
+        );
       },
     },
     insurance: {
@@ -790,28 +797,6 @@ export function createMockPorts(): Ports {
               issuedAt: timestamp(),
               expiredAt: null,
               status: 'verified' as const,
-              note: null,
-            },
-          ],
-          total: 1,
-          page: 1,
-          hasMore: false,
-        };
-      },
-      async listAttendanceRecords() {
-        requireActor();
-        await delay();
-        return {
-          items: [
-            {
-              id: 'sheet-demo',
-              activityId: 'act-history',
-              title: '合成历史活动',
-              checkInAt: timestamp(),
-              checkOutAt: timestamp(),
-              hours: '2.00',
-              points: '1.00',
-              status: 'present' as const,
               note: null,
             },
           ],

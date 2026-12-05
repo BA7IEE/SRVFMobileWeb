@@ -4,6 +4,7 @@ import { getData } from '../../data';
 import type { CurrentMember, Session } from '../../data/models';
 import { appError, fail } from '../../shared/errors';
 import { cleanupSession } from '../../shared/storage';
+import { setWecomAutoLoginAllowed } from './wecom-return';
 export type AuthState =
   | 'initializing'
   | 'anonymous'
@@ -106,6 +107,7 @@ export const useAuth = defineStore('auth', () => {
     try {
       const s = await getData().auth.login(account, password);
       if ((await identify(s, id)) !== epoch.value) throw fail('cancelled', '身份已切换');
+      if (ready.value) setWecomAutoLoginAllowed(true);
     } catch (e) {
       if (id === epoch.value) {
         state.value = 'anonymous';
@@ -114,7 +116,26 @@ export const useAuth = defineStore('auth', () => {
       throw e;
     }
   }
-  async function logout() {
+  async function loginWecom(code: string, oauthState: string) {
+    const wecom = getData().wecom;
+    if (!wecom) throw fail('not-configured', '企业微信登录暂不可用');
+    clear();
+    state.value = 'anonymous';
+    message.value = '';
+    const id = epoch.value;
+    try {
+      const result = await wecom.login(code, oauthState);
+      if ((await identify(result.session, id)) !== epoch.value)
+        throw fail('cancelled', '身份已切换');
+      if (ready.value) setWecomAutoLoginAllowed(true);
+      return result.returnPath;
+    } catch (e) {
+      if (id === epoch.value) message.value = appError(e).message;
+      throw e;
+    }
+  }
+  async function logout(options?: { allowWecomAutoLogin?: boolean }) {
+    setWecomAutoLoginAllowed(options?.allowWecomAutoLogin === true);
     clear();
     state.value = 'anonymous';
     message.value = '';
@@ -178,6 +199,7 @@ export const useAuth = defineStore('auth', () => {
     ready,
     restoreSession,
     login,
+    loginWecom,
     logout,
     refresh,
     ensureSession,

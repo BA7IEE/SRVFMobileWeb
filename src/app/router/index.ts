@@ -1,12 +1,21 @@
 import { createRouter, createWebHashHistory } from 'vue-router';
 import { useAuth } from '../../features/auth/store';
+import { captureWecomReturn } from '../../features/auth/wecom-return';
 import { getData } from '../../data';
 import { safeTarget } from './safe-target';
 import { appError } from '../../shared/errors';
+captureWecomReturn();
+
 export const router = createRouter({
   history: createWebHashHistory(import.meta.env.BASE_URL),
   routes: [
     { path: '/', redirect: '/activities' },
+    {
+      path: '/wecom-return',
+      name: 'wecom-return',
+      component: () => import('../../features/auth/pages/WecomReturnPage.vue'),
+      meta: { title: '企业微信授权', public: true },
+    },
     {
       path: '/login',
       name: 'login',
@@ -30,6 +39,12 @@ export const router = createRouter({
       name: 'register',
       component: () => import('../../features/registrations/pages/RegisterPage.vue'),
       meta: { title: '活动报名' },
+    },
+    {
+      path: '/activities/:activityId/register/invitation',
+      name: 'register-invitation',
+      component: () => import('../../features/registrations/pages/RegisterPage.vue'),
+      meta: { title: '接受活动邀请' },
     },
     {
       path: '/my/activities',
@@ -56,7 +71,7 @@ export const router = createRouter({
       meta: { title: '我的证书' },
     },
     {
-      path: '/my/notices',
+      path: '/my/notices/:noticeId([a-zA-Z0-9_-]{1,64})?',
       name: 'notices',
       component: () => import('../../features/notices/pages/NoticesPage.vue'),
       meta: { title: '通知' },

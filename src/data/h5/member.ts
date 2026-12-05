@@ -3,6 +3,7 @@ import type { ActivityListItem, RegistrationResult, SelfInsurance } from '../mod
 import { createWire } from '../wire/operations';
 import { activityRegistrationForm } from '../wire/activity';
 import { fail } from '../../shared/errors';
+import { registrationWindowMessage } from '../../shared/registration-window';
 
 async function readPage<T>(
   page: number | undefined,
@@ -47,16 +48,44 @@ export function connectMember(ports: Ports, wire: ReturnType<typeof createWire>)
   };
   ports.activities.getDetail = async (id) => {
     const d = await wire.getActivity(id);
-    const open = d.publicRegistrationOpen;
+    const now = Date.now();
+    const timeBlock = registrationWindowMessage(d.registrationDeadline, d.endAt, now);
+    const pending = d.myInvitations.filter(
+      (invite) => invite.status === 'pending' && Date.parse(invite.expiresAt) > now,
+    );
+    const openWindow = !timeBlock && d.phase !== 'ended';
+    const publicRegistrationOpen = openWindow && d.publicRegistrationOpen;
+    const invite = pending.length === 1 ? pending[0] : undefined;
+    const session = d.sessions.find((entry) => entry.id === invite?.sessionId);
+    const targetMatches =
+      invite?.scope === 'activity'
+        ? !invite.sessionId && !invite.positionId
+        : invite?.scope === 'session'
+          ? Boolean(session) && !invite.positionId
+          : invite?.scope === 'position' &&
+            session?.positions.some((position) => position.id === invite.positionId);
+    const registrationInvite = openWindow && targetMatches ? invite : undefined;
+    const registrationInviteReason =
+      openWindow && pending.length && !registrationInvite
+        ? '当前邀请无法在此确认，请联系活动负责人。'
+        : undefined;
+    const open = publicRegistrationOpen || Boolean(registrationInvite);
     return {
       ...item(d),
       description: d.description ?? '',
       phase: d.phase === 'ended' ? 'ended' : open ? 'open' : 'closed',
       sessions: activityRegistrationForm(d).sessions,
       qualification: d.qualification,
+      registrationDeadline: d.registrationDeadline,
+      publicRegistrationOpen,
+      registrationInvite,
+      registrationInviteReason,
       registration: open
         ? { state: 'allowed' }
-        : { state: 'denied', reason: '当前活动暂不可公开报名' },
+        : {
+            state: 'denied',
+            reason: timeBlock ?? registrationInviteReason ?? '当前活动暂不可报名',
+          },
       historical: d.phase === 'ended',
       canEdit: false,
       canCancel: false,
@@ -132,6 +161,7 @@ export function connectMember(ports: Ports, wire: ReturnType<typeof createWire>)
           id: row.myRegistrationId,
           activityId: row.activityId,
           title: row.title,
+          schedule: { startAt: row.startAt, endAt: row.endAt, location: row.location },
           status:
             row.myRegistrationStatusCode === 'cancelled'
               ? ('cancelled' as const)
@@ -183,12 +213,16 @@ export function connectMember(ports: Ports, wire: ReturnType<typeof createWire>)
     return scope && scope.attendance.state !== 'unknown' ? { title: scope.title, state } : null;
   };
   ports.registrations.submit = async (intent) => {
-    const receipt = await wire.register(intent.activityId, {
-      operationKey: intent.key,
-      formVersion: intent.formVersion,
-      preferences: intent.preferences,
-      answers: Object.entries(intent.answers).map(([fieldCode, value]) => ({ fieldCode, value })),
-    });
+    const receipt = await wire.register(
+      intent.activityId,
+      {
+        operationKey: intent.key,
+        formVersion: intent.formVersion,
+        preferences: intent.preferences,
+        answers: Object.entries(intent.answers).map(([fieldCode, value]) => ({ fieldCode, value })),
+      },
+      intent.invitationId,
+    );
     try {
       const row = (await own(intent.activityId)).find((r) => r.id === receipt.registrationId);
       if (row) return row;
@@ -199,7 +233,6 @@ export function connectMember(ports: Ports, wire: ReturnType<typeof createWire>)
   };
   ports.memberHome = {
     listCertificates: (page) => readPage(page, wire.listCertificates),
-    listAttendanceRecords: (page) => readPage(page, wire.listAttendanceRecords),
     listNotices: (page) => readPage(page, wire.listNotices),
     getNotice: wire.getNotice,
     markNoticeRead: wire.markNoticeRead,

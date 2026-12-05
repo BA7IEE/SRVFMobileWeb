@@ -299,7 +299,10 @@ const labels = {
         <p v-if="message && !editing" role="status" class="notice">{{ message }}</p>
         <router-link
           v-if="activityId && !editing"
-          :to="{ name: 'register', params: { activityId } }"
+          :to="{
+            name: route.query.registration === 'invitation' ? 'register-invitation' : 'register',
+            params: { activityId },
+          }"
           class="text-button"
           >返回原活动报名并重新核对资格</router-link
         >

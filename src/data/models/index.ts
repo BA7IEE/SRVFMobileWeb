@@ -80,7 +80,16 @@ export type ActivityDetail = ActivityListItem & {
   qualification?: Qualification;
   sessions: SessionInfo[];
   description: string;
+  registrationDeadline?: string | null;
   registration: ActionAvailability;
+  publicRegistrationOpen?: boolean;
+  registrationInviteReason?: string;
+  registrationInvite?: {
+    id: string;
+    expiresAt: string;
+    sessionId?: string;
+    positionId?: string;
+  };
   canEdit: boolean;
   canCancel: boolean;
   historical: boolean;
@@ -113,6 +122,7 @@ export type RegistrationFormDefinition = {
 export type Preferences = { sessionId: string; positionIds: string[] }[];
 export type RegistrationIntent = {
   activityId: string;
+  invitationId?: string;
   key: string;
   formVersion: number | null;
   answers: Record<string, unknown>;
@@ -122,6 +132,7 @@ export type RegistrationResult = {
   id: string;
   activityId: string;
   title: string;
+  schedule?: { startAt: string; endAt: string; location: string };
   phase: ActivityListItem['phase'];
   status: 'submitted' | 'cancelled';
   serverStatus?: 'pending' | 'pass' | 'reject' | 'cancelled' | 'waitlisted';
@@ -217,17 +228,6 @@ export type CertificateRecord = {
   issuedAt: string;
   expiredAt: string | null;
   status: 'pending' | 'verified' | 'expired' | 'rejected';
-  note: string | null;
-};
-export type SheetAttendance = {
-  id: string;
-  activityId: string;
-  title: string;
-  checkInAt: string;
-  checkOutAt: string;
-  hours: string;
-  points: string | null;
-  status: 'present' | 'late' | 'early_leave';
   note: string | null;
 };
 export type NoticeSummary = {
