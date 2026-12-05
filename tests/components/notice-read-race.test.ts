@@ -80,6 +80,14 @@ beforeEach(() => {
 });
 afterEach(() => wrapper?.unmount());
 
+it('无筛选入口的通知空态不提示调整筛选', async () => {
+  mocks.listNotices.mockResolvedValue({ items: [], page: 1, hasMore: false });
+  const { page, go } = await openPage();
+  await go();
+  expect(page.get('h2').text()).toBe('暂无通知');
+  expect(page.text()).not.toContain('调整筛选');
+});
+
 it('标记 A 后切换到 B 再返回 A，写入回执更新重新打开的详情和列表', async () => {
   const write = deferred<void>();
   mocks.markNoticeRead.mockReturnValue(write.promise);

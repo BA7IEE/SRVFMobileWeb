@@ -12,6 +12,7 @@ const props = defineProps<{
   simulation?: 'default' | 'denied' | 'unavailable' | 'timeout' | 'ignored';
 }>();
 const emit = defineEmits<{ recognized: [string] }>();
+const mock = __MOCK__;
 const camera = new CameraAdapter();
 const state = ref('idle');
 const error = ref('');
@@ -34,8 +35,8 @@ async function start() {
   if (props.disabled || state.value === 'requesting' || state.value === 'scanning') return;
   error.value = '';
   state.value = 'requesting';
-  if (props.simulation === 'ignored') return;
-  if (props.simulation === 'denied' || props.simulation === 'unavailable') {
+  if (mock && props.simulation === 'ignored') return;
+  if (mock && (props.simulation === 'denied' || props.simulation === 'unavailable')) {
     state.value = props.simulation;
     error.value =
       props.simulation === 'denied'
@@ -61,7 +62,10 @@ async function start() {
     if (id === epoch) {
       stop();
       state.value = 'unavailable';
-      error.value = appError(e).message;
+      error.value =
+        appError(e).kind === 'business-rejected'
+          ? '无法使用相机，请检查相机权限或关闭占用相机的应用。'
+          : '相机暂时不可用，请重试。';
     }
   }
 }
@@ -124,9 +128,7 @@ onUnmounted(() => {
     <div class="scanner-copy">
       <span class="section-label">扫码核验</span>
       <h2>{{ label }}</h2>
-      <p class="help">
-        先进入本页，再点击扫一扫。解码不代表凭证已通过业务核验，不会打开码中的网址。
-      </p>
+      <p class="help">请对准现场二维码。识别后仍需核验，不会打开码中的网址。</p>
     </div>
     <video
       ref="video"
@@ -144,8 +146,10 @@ onUnmounted(() => {
         class="scan-primary"
         :disabled="disabled || state === 'requesting' || state === 'scanning'"
         @click="start"
-        >扫一扫 / 测试相机</van-button
-      ><van-button v-if="state === 'requesting' || state === 'scanning'" plain @click="stop"
+        >{{ mock ? '扫一扫 / 测试相机' : '扫一扫' }}</van-button><van-button
+        v-if="state === 'requesting' || state === 'scanning'"
+        plain
+        @click="stop"
         >停止并关闭相机</van-button
       >
     </div>
@@ -156,13 +160,16 @@ onUnmounted(() => {
           accept="image/*"
           :disabled="disabled"
           @change="file" /></label
-      ><van-button v-if="demoCode" plain :disabled="disabled" @click="recognized(demoCode!())"
+      ><van-button
+        v-if="mock && demoCode"
+        plain
+        :disabled="disabled"
+        @click="recognized(demoCode!())"
         >使用预置演示码</van-button
       >
     </div>
     <p v-if="error" role="alert" class="error">{{ error }}</p>
-    <p class="safety-note">
-      无设备权限时请联系现场考勤负责人核验。电脑图片识别不能代替手机微信实测。
-    </p>
+    <p class="safety-note">相机权限被拒绝或无法使用相机时，请联系现场负责人核验。</p>
+    <p v-if="mock" class="safety-note">预置码仅用于演示，不会提交真实考勤。</p>
   </section>
 </template>

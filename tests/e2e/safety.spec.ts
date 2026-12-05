@@ -198,7 +198,8 @@ test('本地相机拒绝有指引，服务失败可以重读，空态不冒充�
   );
   await login(page, 'demo_onsite', '/managed/activities/act-open/onsite/people');
   await page.getByRole('button', { name: '扫一扫 / 测试相机' }).click();
-  await expect(page.getByText(/相机权限未获批准或被占用/)).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText('请检查相机权限');
+  await expect(page.getByText(/请联系现场负责人核验/)).toBeVisible();
   await page.goto('/#/activities');
   await scenario(page, 'SYSTEM-01');
   await expect(page.getByText('模拟服务暂不可用，请重试')).toBeVisible();
