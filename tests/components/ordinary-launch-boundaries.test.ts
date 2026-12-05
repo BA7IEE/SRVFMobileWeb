@@ -441,6 +441,102 @@ async function click(label: string) {
   await button.trigger('click');
   await flushPromises();
 }
+describe('发起人初次发布审核', () => {
+  const form = (version: number) =>
+    ok({
+      version,
+      fields: [
+        { ...noteField, fieldCode: 'attachment', typeCode: 'file', label: '活动材料' },
+        {
+          ...noteField,
+          fieldCode: 'optional',
+          typeCode: 'file',
+          label: '补充材料',
+          required: false,
+        },
+      ],
+    });
+  const draftList = page([
+    { activityId: activity, title, relationship: 'initiator', statusCode: 'draft' },
+  ]);
+  const draftDetail = (status: null | 'pending') =>
+    ok({
+      activity: {
+        id: activity,
+        title,
+        statusCode: 'draft',
+        allocationModeCode: 'first_come',
+        location: '合成场地',
+        startAt,
+        endAt,
+      },
+      publishReview: { status },
+      myResponsibility: null,
+    });
+  const reads = (status: null | 'pending') => [
+    draftList,
+    options,
+    draftDetail(status),
+    ok({ activityId: activity, metricSelectionRevision: 1, metricRequirementCode: 'not_required' }),
+    page([{ sessionId: 'fixture-session', name: '合成场次' }]),
+    page([]),
+  ];
+  async function openDraft(afterOpen: Reply[]) {
+    const t = new FakeTransport([draftList, options, ...reads(null), ...afterOpen]);
+    ports.ordinaryActivities = ordinaryActivities(t);
+    wrapper = mount(OrdinaryActivityPage);
+    await flushPromises();
+    await click(title);
+    return t;
+  }
+  it('核对必填文件，取消不写，确认后仅写一条初次待审', async () => {
+    vi.mocked(showConfirmDialog).mockRejectedValueOnce('cancel');
+    const confirm = pending<'confirm'>();
+    vi.mocked(showConfirmDialog).mockReturnValueOnce(confirm.promise);
+    const t = await openDraft([
+      form(1),
+      form(1),
+      form(1),
+      ok({
+        id: 'fixture-review',
+        activityId: activity,
+        requestType: 'initial',
+        status: 'pending',
+        directPublish: false,
+      }),
+      ...reads('pending'),
+    ]);
+    await click('提交发布审核');
+    expect(writes(t)).toHaveLength(0);
+    const dialog = vi.mocked(showConfirmDialog).mock.calls[0]?.[0];
+    expect(dialog?.message).toContain('必填文件：活动材料');
+    expect(dialog?.message).not.toContain('补充材料');
+    await click('提交发布审核');
+    expect(findButton('提交发布审核')?.element.disabled).toBe(true);
+    await click('提交发布审核');
+    expect(writes(t)).toHaveLength(0);
+    expect(showConfirmDialog).toHaveBeenCalledTimes(2);
+    confirm.resolve('confirm');
+    await flushPromises();
+    expect(writes(t)).toEqual([
+      expect.objectContaining({
+        method: 'POST',
+        path: '/api/app/v1/my/managed-activities/' + activity + '/publish-reviews',
+        body: { operationKey: expect.any(String), confirmation: true },
+        retry: 'none',
+      }),
+    ]);
+    expect(wrapper.get('[role=status]').text()).toContain('等待独立审核');
+    expect(findButton('提交发布审核')).toBeUndefined();
+  });
+  it('确认期间表单版本已改变时不提交', async () => {
+    const t = await openDraft([form(1), form(2)]);
+    await click('提交发布审核');
+    expect(writes(t)).toHaveLength(0);
+    expect(wrapper.get('[role=status]').text()).toContain('报名表已变化');
+  });
+});
+
 async function openManager(afterOpen: Reply[]) {
   const t = new FakeTransport([
     directory,

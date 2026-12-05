@@ -1,5 +1,6 @@
 import { array, bool, enumValue, envelope, integer, object, page, pathId, text } from './core';
 import type { Transport, WireRequest } from './core';
+import { readForm } from './reads';
 import { fail } from '../../shared/errors';
 
 export type DraftInput = {
@@ -165,10 +166,22 @@ export function ordinaryActivities(transport: Transport) {
       );
       return text(s.positionId);
     },
-    async submit(id: string) {
-      const d = detail(await call('POST', at(id) + '/direct-publish', {}));
-      if (d.id !== id || d.review !== 'pending') throw fail('contract-mismatch', '未收到待审回执');
-      return d;
+    async registrationForm(id: string) {
+      return readForm(await call('GET', at(id) + '/registration-form'));
+    },
+    async submit(id: string, operationKey: string) {
+      const review = object(
+        await call('POST', at(id) + '/publish-reviews', { operationKey, confirmation: true }),
+      );
+      if (
+        review.activityId !== id ||
+        review.requestType !== 'initial' ||
+        review.status !== 'pending' ||
+        review.directPublish !== false
+      ) {
+        throw fail('contract-mismatch', '未收到本活动的初次待审回执');
+      }
+      return text(review.id);
     },
     registrations(id: string) {
       return list(at(id) + '/registrations', (v) => {
