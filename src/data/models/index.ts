@@ -128,6 +128,10 @@ export type RegistrationIntent = {
   answers: Record<string, unknown>;
   preferences: Preferences;
 };
+export type RegistrationSessionResult = {
+  sessionId: string;
+  statusCode: 'allocated' | 'waitlisted' | 'unallocated';
+};
 export type RegistrationResult = {
   id: string;
   activityId: string;
@@ -138,6 +142,8 @@ export type RegistrationResult = {
   serverStatus?: 'pending' | 'pass' | 'reject' | 'cancelled' | 'waitlisted';
   /** 活动本身的状态。completed 与“结束时间已过”不是一回事。 */
   activityStatusCode?: 'draft' | 'published' | 'cancelled' | 'completed';
+  /** 正式分配读回；缺字段表示旧服务未提供该投影。 */
+  sessionResults?: RegistrationSessionResult[];
   sessions: {
     id: string;
     name: string;

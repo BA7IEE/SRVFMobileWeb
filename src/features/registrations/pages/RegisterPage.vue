@@ -362,10 +362,11 @@ onUnmounted(() => {
           </p>
         </div>
         <template v-if="result"
-          ><registration-result :result="result" links /><van-button
-            v-if="result.canEdit"
-            plain
-            @click="startEditing"
+          ><registration-result
+            :result="result"
+            :activity-sessions="data.activity.sessions"
+            links
+          /><van-button v-if="result.canEdit" plain @click="startEditing"
             >开始修改当前报名</van-button
           ></template
         >

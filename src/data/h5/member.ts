@@ -159,6 +159,24 @@ export function connectMember(
       if (r.page * r.pageSize >= r.total || !r.items.length) return found;
     }
   };
+  async function ownDetail(registrationId: string, activityId: string) {
+    const detail = await wire.getOwnRegistration(registrationId);
+    if (detail.activityId !== activityId)
+      throw fail('contract-mismatch', '报名详情与当前活动不一致');
+    return detail;
+  }
+  ports.registrations.getSessionResults = async (registrationId, activityId) =>
+    (await ownDetail(registrationId, activityId)).sessionResults;
+  async function withSessionResults(row: RegistrationResult): Promise<RegistrationResult> {
+    const detail = await ownDetail(row.id, row.activityId);
+    return {
+      ...row,
+      status: detail.statusCode === 'cancelled' ? 'cancelled' : 'submitted',
+      serverStatus: detail.statusCode,
+      canCancel: ['pending', 'pass', 'waitlisted'].includes(detail.statusCode),
+      sessionResults: detail.sessionResults,
+    };
+  }
   ports.registrations.getMyActivities = async () => {
     const found: RegistrationResult[] = [];
     for (let page = 1; ; page++) {
@@ -208,8 +226,11 @@ export function connectMember(
       throw fail('contract-mismatch', '取消回执不是已取消');
   };
   ports.registrations.getResult = async (id) => {
+    const assertIdentity = captureIdentity();
     const rows = await own(id);
-    return rows.find((x) => x.status !== 'cancelled') ?? rows[0] ?? null;
+    assertIdentity();
+    const row = rows.find((x) => x.status !== 'cancelled') ?? rows[0];
+    return row ? withSessionResults(row) : null;
   };
   ports.activities.getMyParticipationContext = ports.registrations.getResult;
   ports.attendance.getMyHiddenSession = async (activityId, sessionId) => {
@@ -277,7 +298,13 @@ export function connectMember(
       assertIdentity();
       const row = (await own(intent.activityId)).find((r) => r.id === receipt.registrationId);
       assertIdentity();
-      if (row) return row;
+      if (row) {
+        // The list already confirmed the write. A failed projection read must not
+        // ask the member to upload or submit again.
+        const updated = await withSessionResults(row).catch(() => row);
+        assertIdentity();
+        return updated;
+      }
     } catch {
       /* The write already has a receipt. Never retry it on a failed read. */
     }

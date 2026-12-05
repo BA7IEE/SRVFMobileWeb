@@ -102,13 +102,26 @@ export function createKnownReads(json: Json) {
       );
     },
     async getOwnRegistration(id: string) {
-      return ownRegistration(
+      const o = object(
         await json({
           method: 'GET',
           path: '/api/app/v1/my/registrations/' + pathId(id),
           retry: 'safe-read',
         }),
       );
+      const registration = ownRegistration(o);
+      if (registration.id !== id) throw fail('contract-mismatch', '报名详情与当前报名不一致');
+      if (o.sessionResults === undefined) return { ...registration, sessionResults: undefined };
+      const sessionResults = array(o.sessionResults).map((value) => {
+        const row = object(value);
+        return {
+          sessionId: text(row.sessionId),
+          statusCode: enumValue(row.statusCode, ['allocated', 'waitlisted', 'unallocated']),
+        };
+      });
+      if (new Set(sessionResults.map((row) => row.sessionId)).size !== sessionResults.length)
+        throw fail('contract-mismatch', '逐场次结果包含重复场次');
+      return { ...registration, sessionResults };
     },
     async cancelOwnRegistration(id: string, reason?: string) {
       if (reason !== undefined && reason.length > 500) throw fail('validation', '取消原因过长');

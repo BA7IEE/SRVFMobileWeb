@@ -23,6 +23,7 @@ const registration = {
   registeredAt: at,
   cancelledAt: null,
 };
+const ownDetailPath = '/api/app/v1/my/registrations/registration-one';
 const page = (items: unknown[], total = items.length) => ({
   items,
   total,
@@ -71,6 +72,43 @@ describe('H5 已有契约的队员表面', () => {
     expiresAt: at,
   };
 
+  it('活动上下文仅使用对应本人报名详情的正式结果', async () => {
+    const sessionResults = [
+      { sessionId: 'session-morning', statusCode: 'allocated' },
+      { sessionId: 'session-afternoon', statusCode: 'waitlisted' },
+      { sessionId: 'session-evening', statusCode: 'unallocated' },
+    ];
+    fetchFixture
+      .mockResolvedValueOnce(reply(page([{ ...registration, statusCode: 'pass', sessionResults }])))
+      .mockResolvedValueOnce(reply({ ...registration, sessionResults }));
+    await expect(
+      ports.activities.getMyParticipationContext(registration.activityId),
+    ).resolves.toMatchObject({
+      id: registration.id,
+      serverStatus: 'pending',
+      sessions: [],
+      sessionResults,
+    });
+    expect(calls()).toEqual([
+      ['GET', '/api/app/v1/my/registrations?page=1&pageSize=20', undefined],
+      ['GET', ownDetailPath, undefined],
+    ]);
+  });
+
+  it('本人精确读回保留空数组，不接收活动不一致的结果', async () => {
+    fetchFixture
+      .mockResolvedValueOnce(reply({ ...registration, sessionResults: [] }))
+      .mockResolvedValueOnce(
+        reply({ ...registration, activityId: 'another-activity', sessionResults: [] }),
+      );
+    await expect(
+      ports.registrations.getSessionResults!(registration.id, registration.activityId),
+    ).resolves.toEqual([]);
+    await expect(
+      ports.registrations.getSessionResults!(registration.id, registration.activityId),
+    ).rejects.toHaveProperty('kind', 'contract-mismatch');
+  });
+
   it('普通无附件报名直接提交，不申请附件会话', async () => {
     fetchFixture
       .mockResolvedValueOnce(
@@ -84,7 +122,8 @@ describe('H5 已有契约的队员表面', () => {
           201,
         ),
       )
-      .mockResolvedValueOnce(reply(page([registration])));
+      .mockResolvedValueOnce(reply(page([registration])))
+      .mockResolvedValueOnce(reply(registration));
     const preferences = [{ sessionId: 'session-morning', positionIds: [] }];
     await expect(
       ports.registrations.submit({
@@ -102,6 +141,7 @@ describe('H5 已有契约的队员表面', () => {
         { operationKey: 'register-fixture-1', formVersion: null, answers: [], preferences },
       ],
       ['GET', '/api/app/v1/my/registrations?page=1&pageSize=20', undefined],
+      ['GET', ownDetailPath, undefined],
     ]);
   });
 
@@ -163,7 +203,8 @@ describe('H5 已有契约的队员表面', () => {
             201,
           ),
         )
-        .mockResolvedValueOnce(reply(page([registration])));
+        .mockResolvedValueOnce(reply(page([registration])))
+        .mockResolvedValueOnce(reply(registration));
       expect(await ports.registrations.submit(intent)).toMatchObject({
         id: registration.id,
         sessions: [],
@@ -173,6 +214,7 @@ describe('H5 已有契约的队员表面', () => {
         sessionPath + '/upload-fresh/files',
         registrationPath,
         '/api/app/v1/my/registrations',
+        ownDetailPath,
       ]);
       const upload = fetchFixture.mock.calls[1]![1];
       expect(new Headers(upload.headers).has('Content-Type')).toBe(false);
@@ -218,7 +260,8 @@ describe('H5 已有契约的队员表面', () => {
           201,
         ),
       )
-      .mockResolvedValueOnce(reply(page([registration])));
+      .mockResolvedValueOnce(reply(page([registration])))
+      .mockResolvedValueOnce(reply(registration));
     const preferences = [{ sessionId: 'session-morning', positionIds: ['position-aid'] }];
     const result = await ports.registrations.submit({
       activityId: detail.id,
@@ -237,6 +280,7 @@ describe('H5 已有契约的队员表面', () => {
         { operationKey: 'accept-invitation-1', formVersion: null, answers: [], preferences },
       ],
       ['GET', '/api/app/v1/my/registrations?page=1&pageSize=20', undefined],
+      ['GET', ownDetailPath, undefined],
     ]);
   });
 

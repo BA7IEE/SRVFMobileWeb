@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import type { RegistrationResult } from '../../data/models';
 import StatusBadge from './StatusBadge.vue';
-defineProps<{ result: RegistrationResult; links?: boolean; compact?: boolean }>();
+defineProps<{
+  result: RegistrationResult;
+  activitySessions?: readonly { id: string; name: string }[];
+  links?: boolean;
+  compact?: boolean;
+  showEmpty?: boolean;
+}>();
 const statuses = {
   pending: '待审核',
   pass: '已通过',
@@ -17,6 +23,12 @@ const tones = {
   waitlisted: 'pending',
 } as const;
 const names = { confirmed: '场次通过（演示）', waitlisted: '候补中', pending: '待分配' };
+const sessionStatuses = { allocated: '已录取', waitlisted: '候补中', unallocated: '未分配' };
+const sessionTones = {
+  allocated: 'success',
+  waitlisted: 'pending',
+  unallocated: 'neutral',
+} as const;
 </script>
 <template>
   <section :class="['registration-result', { panel: !compact }]" aria-label="报名与场次结果">
@@ -45,10 +57,24 @@ const names = { confirmed: '场次通过（演示）', waitlisted: '候补中', 
         }}</status-badge
       >
     </div>
-    <p v-if="!compact && result.serverStatus && !result.sessions.length" class="help">
-      报名接口未提供逐场次分配结果。
+    <p
+      v-if="(!compact || showEmpty) && result.serverStatus && !result.sessionResults?.length"
+      class="help"
+    >
+      {{ result.sessionResults ? '暂无逐场次分配结果。' : '报名接口未提供逐场次分配结果。' }}
     </p>
     <div class="result-sessions">
+      <div v-for="s in result.sessionResults" :key="s.sessionId" class="result-session">
+        <div class="result-session-main">
+          <strong>{{
+            activitySessions?.find((session) => session.id === s.sessionId)?.name ??
+            `场次 ${s.sessionId}`
+          }}</strong>
+          <status-badge :tone="sessionTones[s.statusCode]">{{
+            sessionStatuses[s.statusCode]
+          }}</status-badge>
+        </div>
+      </div>
       <div v-for="s in result.sessions" :key="s.id" class="result-session">
         <div class="result-session-main">
           <strong>{{ s.name }}</strong>

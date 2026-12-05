@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { showConfirmDialog } from 'vant';
 import RegisterPage from '../../src/features/registrations/pages/RegisterPage.vue';
+import MyActivitiesPage from '../../src/features/registrations/pages/MyActivitiesPage.vue';
 import OrdinaryActivityPage from '../../src/features/managed/pages/OrdinaryActivityPage.vue';
 import { connectMember } from '../../src/data/h5/member';
 import { createUnconfiguredPorts } from '../../src/data/unconfigured';
@@ -140,6 +141,64 @@ function pending<T>() {
   });
   return { promise, resolve };
 }
+describe('我的活动逐场读回', () => {
+  it('按需查询结束活动的本人报名，只显示返回的场次及其三态', async () => {
+    const [morning, afternoon, evening, other] = ['morning', 'afternoon', 'evening', 'other'].map(
+      (id) => ({ ...fixture.data.sessions[0]!, id, name: `合成场次 ${id}` }),
+    );
+    const t = new FakeTransport([
+      page([
+        {
+          activityId: activity,
+          title,
+          activityTypeCode: fixture.data.activityTypeCode,
+          statusCode: 'completed',
+          startAt,
+          endAt,
+          location: '合成地点',
+          myRegistrationId: registration,
+          myRegistrationStatusCode: 'pass',
+          myRegisteredAt: startAt,
+        },
+      ]),
+      ok({
+        ...ownRow,
+        statusCode: 'pass',
+        sessionResults: [
+          { sessionId: morning!.id, statusCode: 'allocated' },
+          { sessionId: afternoon!.id, statusCode: 'waitlisted' },
+          { sessionId: evening!.id, statusCode: 'unallocated' },
+        ],
+      }),
+      ok({ ...fixture.data, sessions: [morning, afternoon, evening, other] }),
+    ]);
+    connectMember(
+      ports,
+      createWire(t, () => 'synthetic'),
+    );
+    wrapper = mount(MyActivitiesPage, {
+      global: {
+        stubs: { RouterLink: { template: '<a><slot /></a>' }, ActivityFeedbackPanel: true },
+      },
+    });
+    await flushPromises();
+    expect(t.requests.map((r) => r.path)).toEqual(['/api/app/v1/my/activities?page=1&pageSize=20']);
+    expect(wrapper.findAll('.result-session')).toHaveLength(0);
+    await findButton('查看场次结果')!.trigger('click');
+    await flushPromises();
+    expect(wrapper.findAll('.result-session').map((row) => row.text())).toEqual([
+      '合成场次 morning已录取',
+      '合成场次 afternoon候补中',
+      '合成场次 evening未分配',
+    ]);
+    expect(t.requests.slice(1).map((r) => [r.method, r.path])).toEqual([
+      ['GET', `/api/app/v1/my/registrations/${registration}`],
+      ['GET', `/api/app/v1/activities/${activity}`],
+    ]);
+    await findButton('收起场次结果')!.trigger('click');
+    expect(wrapper.findAll('.result-session')).toHaveLength(0);
+  });
+});
 describe('普通活动报名页', () => {
   it('公开报名关闭时，提交事件也不能触发确认或写入', async () => {
     const t = await openRegistration(memberReads(false));
@@ -155,7 +214,12 @@ describe('普通活动报名页', () => {
     const confirm = pending<'confirm'>();
     const receipt = pending<WireResponse>();
     vi.mocked(showConfirmDialog).mockReturnValueOnce(confirm.promise);
-    const t = await openRegistration([...memberReads(), () => receipt.promise, page([ownRow])]);
+    const t = await openRegistration([
+      ...memberReads(),
+      () => receipt.promise,
+      page([ownRow]),
+      ok(ownRow),
+    ]);
     await submit();
     await submit();
     const beforeConfirm = writes(t).length;
@@ -187,6 +251,7 @@ describe('普通活动报名页', () => {
       ...memberReads(),
       rejection(21002, '同一活动同一队员已有有效报名'),
       ...memberReads(true, [ownRow]),
+      ok(ownRow),
     ]);
     await submit();
     const shownError = wrapper.get('[role=alert]').text();
@@ -201,7 +266,7 @@ describe('普通活动报名页', () => {
       form: wrapper.find('form').exists(),
     }).toEqual({
       hasError: true,
-      readOnly: ['GET', 'GET', 'GET', 'GET'],
+      readOnly: ['GET', 'GET', 'GET', 'GET', 'GET'],
       writes: 1,
       oldResult: true,
       form: false,
@@ -214,6 +279,7 @@ describe('普通活动报名页', () => {
       rejection(21032, '活动名额已满'),
       submitted,
       page([ownRow]),
+      ok(ownRow),
     ]);
     await submit();
     const afterRejection = {
@@ -248,7 +314,7 @@ describe('普通活动报名页', () => {
     const refresh = findButton('刷新定义并核对');
     const alert = wrapper.get('[role=alert]').text();
     if (refresh) {
-      replies.push(...memberReads(true, [], 2), submitted, page([ownRow]));
+      replies.push(...memberReads(true, [], 2), submitted, page([ownRow]), ok(ownRow));
       await click('刷新定义并核对');
     } else {
       replies.push(outdated);
@@ -268,6 +334,7 @@ describe('普通活动报名页', () => {
       ...memberReads(true, [], 2),
       submitted,
       page([ownRow]),
+      ok(ownRow),
     ]);
     await wrapper.get('#q-note').setValue('合成输入');
     await submit();
@@ -293,6 +360,7 @@ describe('普通活动报名页', () => {
       ...memberReads(true, [], 2, next),
       submitted,
       page([ownRow]),
+      ok(ownRow),
     ]);
     await wrapper.get('#q-note').setValue('旧题合成输入');
     await submit();
@@ -340,6 +408,7 @@ describe('普通活动报名页', () => {
       ...memberReads(true, [], 2),
       submitted,
       page([ownRow]),
+      ok(ownRow),
     ]);
     await wrapper.get('#q-note').setValue('合成输入');
     await submit();
@@ -363,6 +432,7 @@ describe('普通活动报名页', () => {
       ...memberReads(true, [], version),
       submitted,
       page([ownRow]),
+      ok(ownRow),
     ]);
     await wrapper.get('#q-note').setValue('已核对的合成输入');
     await submit();
@@ -386,6 +456,7 @@ describe('普通活动报名页', () => {
       ...memberReads(true, [], 2),
       submitted,
       page([ownRow]),
+      ok(ownRow),
     ]);
     await wrapper.get('#q-note').setValue('旧版合成输入');
     await submit();
