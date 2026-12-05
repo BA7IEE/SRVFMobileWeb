@@ -44,8 +44,8 @@ async function bind() {
   try {
     const bound = await wecom.bind(result.code, result.state, password.value);
     if (!bound || !(await wecom.bound())) throw new Error('未能核对绑定结果，请在「我的」查看');
-    await auth.logout();
-    await router.replace({ name: 'login', query: { wecomBound: '1' } });
+    await auth.logout({ allowWecomAutoLogin: true });
+    await router.replace({ name: 'login', query: { wecomBound: '1', returnTo: '/my' } });
   } catch (e) {
     error.value = appError(e).message;
     confirmBinding.value = false;
@@ -73,8 +73,13 @@ async function bind() {
         />
         <button type="submit" :disabled="busy">确认绑定</button>
       </form>
-      <router-link v-if="!busy" :to="auth.ready ? '/my' : '/login'">
-        {{ auth.ready ? '返回我的' : '返回登录' }}
+      <router-link
+        v-if="!busy"
+        :to="
+          auth.ready ? '/my' : { name: 'login', query: { returnTo: safeTarget(result?.returnTo) } }
+        "
+      >
+        {{ auth.ready ? '返回我的' : '使用队员账号登录' }}
       </router-link>
     </section>
   </div>

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { Button as VanButton, Form as VanForm, Field as VanField, showDialog } from 'vant';
 import { useAuth } from '../store';
-import { openWecom } from '../wecom-return';
+import { claimWecomAutoLogin, inWecom, openWecom } from '../wecom-return';
 import { getData } from '../../../data';
 import { router } from '../../../app/router';
 import { safeTarget } from '../../../app/router/safe-target';
@@ -24,14 +24,25 @@ const errors = computed(() =>
 const mock = __MOCK__;
 const choices = getData().auth.getLoginOptions();
 const wecom = getData().wecom;
+const wecomBrowser = inWecom();
+const openingWecom = ref(false);
+onMounted(() => {
+  if (wecom && ['anonymous', 'expired'].includes(auth.state) && claimWecomAutoLogin())
+    void startWecom();
+});
 async function startWecom() {
   if (!wecom || loading.value) return;
   loading.value = true;
   error.value = '';
+  openingWecom.value = true;
   try {
-    openWecom(await wecom.authorizeLogin(safeTarget(route.query.returnTo)), 'login');
+    const returnTo = safeTarget(route.query.returnTo);
+    const url = await wecom.authorizeLogin(returnTo);
+    if (router.currentRoute.value.name === 'login' && !auth.ready)
+      openWecom(url, 'login', returnTo);
   } catch (e) {
     error.value = appError(e).message;
+    openingWecom.value = false;
   } finally {
     loading.value = false;
   }
@@ -76,8 +87,12 @@ function choose(value: (typeof choices)[number]) {
         <h2 id="login-title">登录队员端</h2>
         <p class="help">使用队员账号继续。输入错误会在对应字段下方说明。</p>
       </div>
-      <p v-if="route.query.wecomBound === '1'" role="status">绑定已完成，请用企业微信重新登录。</p>
+      <p v-if="openingWecom" role="status">正在通过企业微信登录…</p>
+      <p v-else-if="route.query.wecomBound === '1' && !wecomBrowser" role="status">
+        绑定已完成，请在企业微信内重新打开队员端。
+      </p>
       <van-form
+        v-show="!openingWecom"
         class="login-form"
         @submit="submit"
         @compositionstart="composing = true"
@@ -111,7 +126,7 @@ function choose(value: (typeof choices)[number]) {
           :disabled="loading"
           >{{ mock ? '演示登录' : '登录' }}</van-button
         ></van-form
-      ><van-button v-if="wecom" block :disabled="loading" @click="startWecom"
+      ><van-button v-if="wecom && !openingWecom" block :disabled="loading" @click="startWecom"
         >企业微信登录</van-button
       >
       <button
