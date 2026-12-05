@@ -103,6 +103,8 @@ export function createH5Ports(
         }
         actor = current(next);
       }
+      const body = r.body;
+      const multipart = body instanceof FormData;
       const response = await request(r.path, {
         method: r.method,
         signal,
@@ -110,9 +112,9 @@ export function createH5Ports(
           ...r.headers,
           Authorization: 'Bearer ' + actor.token,
           Accept: r.accept,
-          ...(r.body === undefined ? {} : { 'Content-Type': 'application/json' }),
+          ...(body === undefined || multipart ? {} : { 'Content-Type': 'application/json' }),
         },
-        body: r.body === undefined ? undefined : JSON.stringify(r.body),
+        body: multipart ? body : JSON.stringify(body),
       });
       current(actor.session);
       if (actor.session.id !== (await markerStore.read())) throw ended();
@@ -275,7 +277,10 @@ export function createH5Ports(
     const r = await wire.summary();
     return { hours: r.totalServiceHours, points: r.contributionPoints, source: '本人参与汇总' };
   };
-  connectMember(ports, wire);
+  connectMember(ports, wire, () => {
+    const session = current().session;
+    return () => current(session);
+  });
   ports.managed.listPage = async (pageNumber) => {
     const session = current().session;
     const page = await wire.listManagedActivities(pageNumber);

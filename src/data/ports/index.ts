@@ -35,6 +35,10 @@ export type Ports = {
     getForm(id: string): Promise<M.RegistrationFormDefinition>;
     submit(intent: M.RegistrationIntent): Promise<M.RegistrationResult>;
     getResult(id: string): Promise<M.RegistrationResult | null>;
+    getSessionResults?(
+      registrationId: string,
+      activityId: string,
+    ): Promise<M.RegistrationSessionResult[] | undefined>;
     cancel(id: string): Promise<void>;
     getMyActivities(): Promise<M.RegistrationResult[]>;
   };

@@ -11,6 +11,9 @@ export class RegistrationFormVersionError extends Error {
     super('表单已更新，请刷新后重新核对');
   }
 }
+export class RegistrationUploadError extends Error {
+  readonly kind = 'business-rejected';
+}
 export function fail(kind: ErrorKind, message: string): AppError {
   return Object.assign(new Error(message), { kind });
 }

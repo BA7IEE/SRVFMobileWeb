@@ -159,6 +159,7 @@ function share() {
           v-if="data.result"
           class="registration-relation"
           :result="data.result"
+          :activity-sessions="data.activity.sessions"
           links
         />
         <section class="panel schedule-panel">
