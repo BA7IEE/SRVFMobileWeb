@@ -7,6 +7,7 @@ import { createH5Ports } from '../../src/data/h5';
 import type { Ports } from '../../src/data/ports';
 import LoginPage from '../../src/features/auth/pages/LoginPage.vue';
 import PasswordRecoveryPage from '../../src/features/auth/pages/PasswordRecoveryPage.vue';
+import { useAuth } from '../../src/features/auth/store';
 
 let ports: Ports;
 let router: Router;
@@ -76,7 +77,9 @@ beforeEach(async () => {
     ],
   });
   await router.push({ name: 'login', query: { returnTo: '/my/activities' } });
-  wrapper = mount(RouterView, { global: { plugins: [createPinia(), router] } });
+  const pinia = createPinia();
+  useAuth(pinia).state = 'anonymous';
+  wrapper = mount(RouterView, { global: { plugins: [pinia, router] } });
   await flushPromises();
 });
 afterEach(() => {
@@ -204,4 +207,36 @@ it('校验确认密码；重设回执丢失后不重发，提示先尝试登录'
   await submit();
   expect(wrapper.get('[role="alert"]').text()).toContain('请先返回登录尝试新密码');
   expect(fetchFixture).toHaveBeenCalledTimes(1);
+});
+
+it('企业微信中回执未知时返回密码登录，不自动授权且仍可手动授权', async () => {
+  const authorize = vi
+    .spyOn(ports.wecom!, 'authorizeLogin')
+    .mockRejectedValue(new Error('fixture'));
+  const userAgent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('wxwork');
+  try {
+    await router.push({ name: 'password-recovery', query: { returnTo: '/my/activities' } });
+    await flushPromises();
+    await fillReset();
+    fetchFixture.mockRejectedValueOnce(new Error('offline'));
+    await submit();
+    expect(wrapper.get('[role="alert"]').text()).toContain('请先返回登录尝试新密码');
+    await wrapper.get('a').trigger('click');
+    await flushPromises();
+    expect(router.currentRoute.value.query.returnTo).toBe('/my/activities');
+    expect(authorize).not.toHaveBeenCalled();
+    expect(wrapper.get('form').isVisible()).toBe(true);
+    expect(wrapper.get('[role="status"]').text()).toContain('未能确认是否已重设');
+    expect(wrapper.text()).not.toContain('请使用新密码登录');
+    await click('企业微信登录');
+    expect(authorize).toHaveBeenCalledExactlyOnceWith('/my/activities');
+    authorize.mockClear();
+    await router.push('/privacy');
+    await router.push({ name: 'login', query: { returnTo: '/my/activities' } });
+    await flushPromises();
+    expect(authorize).toHaveBeenCalledExactlyOnceWith('/my/activities');
+  } finally {
+    userAgent.mockRestore();
+    sessionStorage.removeItem('srvf:wecom:skip-auto-login');
+  }
 });

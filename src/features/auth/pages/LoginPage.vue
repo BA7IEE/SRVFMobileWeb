@@ -27,10 +27,13 @@ const recovery = getData().passwordRecovery;
 const wecom = getData().wecom;
 const wecomBrowser = inWecom();
 const openingWecom = ref(false);
+const resetConfirmed = computed(() => route.query.passwordReset === '1');
+const resetUnconfirmed = computed(() => route.query.passwordReset === 'unknown');
 onMounted(() => {
   if (
     wecom &&
-    route.query.passwordReset !== '1' &&
+    !resetConfirmed.value &&
+    !resetUnconfirmed.value &&
     ['anonymous', 'expired'].includes(auth.state) &&
     claimWecomAutoLogin()
   )
@@ -141,7 +144,8 @@ function choose(value: (typeof choices)[number]) {
         :to="{ name: 'password-recovery', query: { returnTo: safeTarget(route.query.returnTo) } }"
         >忘记密码</router-link
       >
-      <p v-if="route.query.passwordReset === '1'" role="status">请使用新密码登录。</p>
+      <p v-if="resetConfirmed" role="status">请使用新密码登录。</p>
+      <p v-else-if="resetUnconfirmed" role="status">未能确认是否已重设。请先尝试使用新密码登录。</p>
       <button
         class="text-button login-help"
         @click="

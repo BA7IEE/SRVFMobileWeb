@@ -15,7 +15,8 @@ const password = ref('');
 const confirmation = ref('');
 const error = ref('');
 const notice = ref('');
-const done = ref(false);
+const resetResult = ref<'1' | 'unknown'>();
+const done = computed(() => resetResult.value === '1');
 const pending = ref<'send' | 'reset'>();
 const seconds = ref(0);
 let timer: ReturnType<typeof setInterval> | undefined;
@@ -23,7 +24,7 @@ let left = false;
 
 const loginTarget = computed(() => ({
   name: 'login',
-  query: { returnTo: safeTarget(route.query.returnTo), ...(done.value && { passwordReset: '1' }) },
+  query: { returnTo: safeTarget(route.query.returnTo), passwordReset: resetResult.value },
 }));
 watch(
   () => phone.value.trim(),
@@ -86,12 +87,15 @@ async function reset() {
   try {
     await recovery.reset(phone.value.trim(), code.value.trim(), password.value);
     code.value = password.value = confirmation.value = phone.value = '';
-    done.value = true;
+    resetResult.value = '1';
   } catch (cause) {
     const failure = appError(cause);
-    error.value = ['result-unknown', 'contract-mismatch'].includes(failure.kind)
-      ? '未能确认是否已重设。请先返回登录尝试新密码；若未生效，请重新获取验证码。'
-      : failure.message;
+    if (failure.kind === 'result-unknown' || failure.kind === 'contract-mismatch') {
+      resetResult.value = 'unknown';
+      error.value = '未能确认是否已重设。请先返回登录尝试新密码；若未生效，请重新获取验证码。';
+    } else {
+      error.value = failure.message;
+    }
   } finally {
     pending.value = undefined;
   }
