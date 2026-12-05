@@ -250,7 +250,9 @@ test('负责人上下文：搜索清选择、确认锁定对象，动作切换�
   await expect(
     page.getByRole('heading', { name: '没有符合条件的报名记录', exact: true }),
   ).toBeVisible();
+  await expect(page.getByText('请调整筛选条件后重试。', { exact: true })).toBeVisible();
   await page.getByLabel('查找人员', { exact: true }).fill('');
+  await expect(page.getByText('请调整筛选条件后重试。', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '审核已选 0 人', exact: true })).toBeDisabled();
   await switchAccount(page, 'demo_onsite');
   await page.goto('/#/managed/activities/act-open/onsite/people');

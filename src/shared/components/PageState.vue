@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import { Button as VanButton, Icon as VanIcon, Loading as VanLoading } from 'vant';
 import type { AppError } from '../../data/models';
-defineProps<{ loading?: boolean; error?: AppError; empty?: boolean; emptyText?: string }>();
+defineProps<{
+  loading?: boolean;
+  error?: AppError;
+  empty?: boolean;
+  emptyText?: string;
+  showFilterHint?: boolean;
+}>();
 defineEmits<{ retry: [] }>();
 </script>
 <template>
@@ -28,6 +34,7 @@ defineEmits<{ retry: [] }>();
   <div v-else-if="empty" class="panel empty-state">
     <van-icon name="notes-o" aria-hidden="true" />
     <h2>{{ emptyText ?? '暂无记录' }}</h2>
+    <p v-if="showFilterHint" class="help">请调整筛选条件后重试。</p>
     <slot name="empty" />
   </div>
   <slot v-else />

@@ -173,6 +173,16 @@ describe('报名管理直达', () => {
     expect(await enter()).toBe('/system/forbidden');
     expect(requests.some((r) => r.startsWith('GET ' + detailPath))).toBe(false);
   });
+  it('正式报名名单只在筛选无匹配时提示调整条件', async () => {
+    expect(await enter()).toBe(target);
+    const search = wrapper!.get('input[type=search]');
+    await search.setValue('不存在的成员');
+    expect(wrapper!.text()).toContain('没有符合条件的报名记录');
+    expect(wrapper!.text()).toContain('请调整筛选条件后重试。');
+    await search.setValue('');
+    expect(wrapper!.text()).toContain('合成队员');
+    expect(wrapper!.text()).not.toContain('调整筛选');
+  });
   it.each([null, { ...duty, canManageRegistrations: false }])(
     '无该场报名管理职责时拒绝 %j',
     async (noDuty) => {
