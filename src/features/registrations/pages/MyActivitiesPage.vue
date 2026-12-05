@@ -118,7 +118,10 @@ const shown = computed(() => {
 const next = computed(() =>
   shown.value.find(
     ({ item, progress }) =>
-      progress.key !== 'ended' && item.status !== 'cancelled' && item.serverStatus !== 'reject',
+      progress.key !== 'ended' &&
+      (item.serverStatus
+        ? item.serverStatus !== 'cancelled' && item.serverStatus !== 'reject'
+        : item.status !== 'cancelled'),
   ),
 );
 const emptyText = computed(() =>

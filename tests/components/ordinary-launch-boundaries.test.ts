@@ -150,6 +150,62 @@ function pending<T>() {
   return { promise, resolve };
 }
 describe('我的活动逐场读回', () => {
+  it.each([true, false])('详情取消，展开及收起跳过该报名，另有有效记录：%s', async (hasOther) => {
+    const start = new Date(Date.now() + 60000).toISOString();
+    const end = new Date(Date.now() + 7200000).toISOString();
+    const t = new FakeTransport([
+      page(
+        [
+          {
+            activityId: activity,
+            title,
+            activityTypeCode: fixture.data.activityTypeCode,
+            statusCode: 'published',
+            startAt: start,
+            endAt: end,
+            location: '集合点',
+            myRegistrationId: registration,
+            myRegistrationStatusCode: 'pending',
+            myRegisteredAt: start,
+          },
+          {
+            activityId: 'second-activity',
+            title: '另一项活动',
+            activityTypeCode: fixture.data.activityTypeCode,
+            statusCode: 'published',
+            startAt: end,
+            endAt: new Date(Date.parse(end) + 60000).toISOString(),
+            location: '集合点',
+            myRegistrationId: 'second-registration',
+            myRegistrationStatusCode: 'pass',
+            myRegisteredAt: start,
+          },
+        ].slice(0, hasOther ? 2 : 1),
+      ),
+      ok({ ...ownRow, statusCode: 'cancelled', sessionResults: [] }),
+    ]);
+    connectMember(
+      ports,
+      createWire(t, () => 'synthetic'),
+    );
+    wrapper = mount(MyActivitiesPage, {
+      global: {
+        stubs: {
+          RouterLink: { props: ['to'], template: '<a><slot /></a>' },
+          ActivityFeedbackPanel: true,
+        },
+      },
+    });
+    await flushPromises();
+    expect(wrapper.get('.next-duty strong').text()).toBe(title);
+    for (const action of ['展开场次结果', '收起场次结果']) {
+      await findButton(action)!.trigger('click');
+      await flushPromises();
+      if (hasOther) expect(wrapper.get('.next-duty strong').text()).toBe('另一项活动');
+      else expect(wrapper.find('.next-duty').exists()).toBe(false);
+      expect(t.requests).toHaveLength(2);
+    }
+  });
   it.each([10, 60])('开场前 %i 分钟可查询本人考勤状态，不推断窗口', async (minutes) => {
     const start = new Date(Date.now() + minutes * 60000).toISOString();
     const end = new Date(Date.now() + 7200000).toISOString();
