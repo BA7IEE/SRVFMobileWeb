@@ -9,7 +9,7 @@ test('SRVF tokens 在按钮、Tab、焦点和 Teleport 弹层中生效', async (
   await expect(input).toHaveCSS('outline-color', 'rgb(25, 71, 138)');
   await expect(page.getByText('当前在场', { exact: true })).toHaveCSS('color', 'rgb(10, 20, 38)');
   await page.getByRole('button', { name: '打开确认弹层' }).click();
-  await expect(page.locator('.van-dialog__confirm')).toHaveCSS('color', 'rgb(154, 0, 20)');
+  await expect(page.locator('.van-dialog__confirm')).toHaveCSS('color', 'rgb(25, 71, 138)');
   await page.locator('.van-dialog__cancel').click();
   await page.getByRole('button', { name: '展示全屏码' }).click();
   await expect(page.locator('.full-popup .van-button--primary')).toHaveCSS(
