@@ -62,7 +62,7 @@ async function bind() {
       <p v-if="busy" role="status">正在核对授权，请稍候…</p>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <form v-if="confirmBinding" @submit.prevent="bind">
-        <label for="wecom-current-password">输入当前队员账号密码，确认绑定</label>
+        <label for="wecom-current-password">输入密码确认绑定</label>
         <input
           id="wecom-current-password"
           v-model="password"
