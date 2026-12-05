@@ -1,4 +1,8 @@
-import { fail, RegistrationFormVersionError } from '../../shared/errors';
+import {
+  fail,
+  PublishReviewConflictError,
+  RegistrationFormVersionError,
+} from '../../shared/errors';
 import type { ErrorKind } from '../models';
 export type WireRequest = {
   method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
@@ -116,6 +120,8 @@ const known: Record<number, { kind: ErrorKind; message: string }> = {
   50300: { kind: 'service-unavailable', message: '服务暂不可用' },
   10004: { kind: 'unauthenticated', message: '账号或密码错误' },
   10007: { kind: 'unauthenticated', message: '续期凭证失效，请重新登录' },
+  20032: { kind: 'conflict', message: '活动已有待处理的发布审核' },
+  20143: { kind: 'conflict', message: '该提审操作标识已用于其他内容' },
   20148: { kind: 'not-found', message: '邀请已变化或不可用，请刷新活动详情' },
   20149: { kind: 'conflict', message: '邀请已变化或不可用，请刷新活动详情' },
   26011: { kind: 'conflict', message: '保险版本已变化，请刷新核对' },
@@ -145,6 +151,10 @@ export function envelope(response: WireResponse): unknown {
   if (code !== 0) {
     if (code === 21036) throw new RegistrationFormVersionError();
     const entry = known[code];
+    if (code === 20032 || code === 20143) {
+      if (response.status !== 409) throw fail('contract-mismatch', '提审冲突响应状态不符');
+      throw new PublishReviewConflictError(entry.message);
+    }
     throw fail(
       entry?.kind ?? 'business-rejected',
       entry?.message ?? '服务拒绝当前操作，请重新核对状态',

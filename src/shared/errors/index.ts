@@ -14,6 +14,9 @@ export class RegistrationFormVersionError extends Error {
 export class RegistrationUploadError extends Error {
   readonly kind = 'business-rejected';
 }
+export class PublishReviewConflictError extends Error {
+  readonly kind = 'conflict';
+}
 export function fail(kind: ErrorKind, message: string): AppError {
   return Object.assign(new Error(message), { kind });
 }
