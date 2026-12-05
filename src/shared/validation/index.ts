@@ -46,7 +46,7 @@ export function fileError(file: File): string {
 }
 export function safeField(code: string) {
   return (
-    /^[a-zA-Z][a-zA-Z0-9_]{0,63}$/.test(code) &&
+    /^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.test(code) &&
     !['__proto__', 'constructor', 'prototype'].includes(code)
   );
 }

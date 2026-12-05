@@ -104,6 +104,10 @@ describe('固定读取与命令补充切片', () => {
     expect(() =>
       readForm({ version: 1, fields: [{ ...field, typeCode: 'new_question' }] }),
     ).toThrow();
+    expect(
+      readForm({ version: 1, fields: [{ ...field, fieldCode: 'qa-proof', typeCode: 'file' }] })
+        ?.fields[0],
+    ).toMatchObject({ fieldCode: 'qa-proof', typeCode: 'file', required: true });
     expect(readForm(null)).toBeNull();
   });
   it('活动目录/详情/报名回执只映射已有字段', async () => {
