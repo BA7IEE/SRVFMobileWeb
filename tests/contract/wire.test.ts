@@ -132,6 +132,26 @@ describe('信封、运行时边界与媒体', () => {
     expect(() => svg(denied(40300))).toThrow(expect.objectContaining({ kind: 'forbidden' }));
     expect(() => svg(ok({}))).toThrow();
   });
+  it.each([
+    [22086, 'conflict', '签到码和签退码不能混用，请扫描页面所示的场次二维码。'],
+    [22089, 'conflict', '当前不在此场次或二维码的打卡有效时间内，请向现场负责人确认。'],
+    [22092, 'conflict', '你已签到，不能重复签到。请重新读取考勤状态。'],
+    [22094, 'conflict', '签到后未满 30 分钟，暂不能签退。请重新读取考勤状态，确认最早签退时间。'],
+    [77777, 'business-rejected', '服务拒绝当前操作，请重新核对状态'],
+  ])('扫码业务拒绝 %i 不以 HTTP 409 猜测原因', async (code, kind, message) => {
+    const t = new FakeTransport([denied(code, 409)]);
+    const wire = createWire(t, () => 'SYNTHETIC');
+    await expect(
+      wire.punch({
+        activityId: 'activity-test',
+        sessionId: 'session-test',
+        key: 'event-key',
+        action: 'check_out',
+        credential: 'SYNTHETIC_QR',
+      }),
+    ).rejects.toMatchObject({ kind, message });
+    expect(t.requests).toHaveLength(1);
+  });
   it.each(['not-date', '2026-02-30T00:00:00Z', '2026-11-15', '2026-13-01T00:00:00Z'])(
     '拒绝时间 %s',
     (value) => expect(() => iso(value)).toThrow(),
