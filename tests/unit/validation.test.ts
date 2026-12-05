@@ -72,6 +72,12 @@ describe('输入、日期与返回目标', () => {
     expect(safeField('__proto__')).toBe(false);
     expect(safeField('constructor')).toBe(false);
     expect(safeField('field_1')).toBe(true);
+    expect(safeField('qa-proof')).toBe(true);
+    expect(safeField('prototype')).toBe(false);
+    expect(safeField('qa.proof')).toBe(false);
+    expect(safeField('-proof')).toBe(false);
+    expect(safeField('q' + '-'.repeat(63))).toBe(true);
+    expect(safeField('q' + '-'.repeat(64))).toBe(false);
   });
   it('八类题边界不把零和 false 当空值', () => {
     expect(

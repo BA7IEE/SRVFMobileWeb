@@ -163,7 +163,7 @@ describe('H5 已有契约的队员表面', () => {
         activityId: registration.activityId,
         formVersion: 2,
         key: 'register-fixture-1',
-        answers: { note: '保留的答案', proof: file, optional: undefined },
+        answers: { note: '保留的答案', 'qa-proof': file, optional: undefined },
         preferences: [{ sessionId: 'session-morning', positionIds: ['position-aid'] }],
       };
       fetchFixture.mockResolvedValueOnce(
@@ -228,7 +228,7 @@ describe('H5 已有契约的队员表面', () => {
         preferences: intent.preferences,
         answers: [
           { fieldCode: 'note', value: '保留的答案' },
-          { fieldCode: 'proof', uploadSessionId: 'upload-fresh' },
+          { fieldCode: 'qa-proof', uploadSessionId: 'upload-fresh' },
         ],
       });
     },
