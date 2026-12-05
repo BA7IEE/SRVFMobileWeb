@@ -40,7 +40,7 @@ test('移动导航：分页列表返回保留结果和位置，快速输入离�
   await page.getByLabel('搜索活动', { exact: true }).fill('演练');
   // 在输入防抖结束前离开，偏好仍需保存。
   await page.getByRole('tab', { name: '我的', exact: true }).click();
-  await page.getByRole('tab', { name: '活动', exact: true }).click();
+  await page.getByRole('tab', { name: '找活动', exact: true }).click();
   await expect(page.getByLabel('搜索活动', { exact: true })).toHaveValue('演练');
   await expect(page.locator('.activity-card')).toHaveCount(1);
   await switchAccount(page, 'demo_b');
@@ -67,7 +67,7 @@ test('安全返回：深链接无站内历史可返回父页，身份读取失�
   ).toBeVisible();
   await fresh.getByRole('button', { name: '返回', exact: true }).click();
   await expect(fresh).toHaveURL(/#\/my\/activities$/);
-  await expect(fresh.getByRole('heading', { name: '我的活动', exact: true })).toBeVisible();
+  await expect(fresh.getByRole('heading', { name: '日程', exact: true })).toBeVisible();
   await fresh.close();
   await scenario(page, 'AUTH-RESTORE-ONCE');
   await page.reload();
@@ -175,10 +175,10 @@ test('演示控制在顶栏，矮屏弹层页尾可达，关闭后导航与焦�
   await page.locator('.dev-panel').getByRole('button', { name: '关闭', exact: true }).click();
   await expect(page.locator('.van-overlay:visible')).toHaveCount(0);
   await expect(page.locator('body')).not.toHaveClass(/van-overflow-hidden/);
-  await page.getByRole('tab', { name: '我的活动', exact: true }).click();
-  await expect(page.getByRole('heading', { name: '我的活动', exact: true })).toBeVisible();
-  await page.getByRole('tab', { name: '活动', exact: true }).click();
-  await expect(page.getByRole('heading', { name: '活动日程', exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: '日程', exact: true }).click();
+  await expect(page.getByRole('heading', { name: '日程', exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: '找活动', exact: true }).click();
+  await expect(page.getByRole('heading', { name: '找活动', exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('navigation-320-short.png'), fullPage: true });
 });
 
@@ -187,7 +187,7 @@ test('13个主页面：三种职责下等待业务内容，末条记录和主要
   await expect(page.getByRole('heading', { name: '登录队员端', exact: true })).toBeVisible();
   await clickable(page, '演示登录');
   await login(page);
-  await expect(page.getByRole('heading', { name: '活动日程', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '找活动', exact: true })).toBeVisible();
   await clickable(page, '加载更多');
   await page.goto('/#/activities/act-open');
   await expect(page.getByRole('heading', { name: '场次与岗位', exact: true })).toBeVisible();
@@ -296,3 +296,23 @@ test('已报名详情优先本人结果和下一步，取消报名保持次要�
   await expect(page).toHaveURL(/#\/activities\/act-multi\/sessions\/session-am\/attendance$/);
   await expect(page.getByRole('heading', { name: '扫描场次签到码', exact: true })).toBeVisible();
 });
+
+for (const [width, height] of [
+  [375, 667],
+  [390, 844],
+] as const) {
+  test(`默认日程与三栏回退 ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await login(page, 'demo_a', '/');
+    await expect(page).toHaveURL(/#\/my\/activities$/);
+    const tabs = page.getByRole('tab');
+    await expect(tabs).toHaveText(['日程', '找活动', '我的']);
+    for (const tab of await tabs.all()) await expect(tab).toBeInViewport({ ratio: 1 });
+    await tabs.nth(1).click();
+    const search = page.getByRole('searchbox', { name: '搜索活动' });
+    await search.fill('培训');
+    await page.locator('.activity-card').first().click();
+    await page.getByRole('button', { name: '返回', exact: true }).click();
+    await expect(search).toHaveValue('培训');
+  });
+}

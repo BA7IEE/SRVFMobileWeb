@@ -9,7 +9,7 @@ captureWecomReturn();
 export const router = createRouter({
   history: createWebHashHistory(import.meta.env.BASE_URL),
   routes: [
-    { path: '/', redirect: '/activities' },
+    { path: '/', redirect: '/my/activities' },
     {
       path: '/wecom-return',
       name: 'wecom-return',
@@ -36,7 +36,7 @@ export const router = createRouter({
       path: '/activities',
       name: 'activities',
       component: () => import('../../features/activities/pages/ActivitiesPage.vue'),
-      meta: { title: '活动', tab: 'activities' },
+      meta: { title: '找活动', tab: 'activities' },
     },
     {
       path: '/activities/:activityId',
@@ -60,7 +60,7 @@ export const router = createRouter({
       path: '/my/activities',
       name: 'my-activities',
       component: () => import('../../features/registrations/pages/MyActivitiesPage.vue'),
-      meta: { title: '我的活动', tab: 'my-activities' },
+      meta: { title: '日程', tab: 'my-activities' },
     },
     {
       path: '/activities/:activityId/sessions/:sessionId/attendance',

@@ -135,7 +135,6 @@ watch(
       <p class="muted">
         {{ detail.kind }}<span v-if="detail.publishedAt"> · {{ beijing(detail.publishedAt) }}</span>
       </p>
-      <p class="long-text">{{ detail.body }}</p>
       <van-button
         v-if="!isRead(detail)"
         type="primary"
@@ -144,6 +143,7 @@ watch(
         >标为已读</van-button
       >
       <p v-else class="success" role="status">已读</p>
+      <p class="long-text">{{ detail.body }}</p>
     </section>
     <p v-if="detailError" class="error" role="alert">{{ detailError }}</p>
   </div>

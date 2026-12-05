@@ -150,6 +150,55 @@ function pending<T>() {
   return { promise, resolve };
 }
 describe('我的活动逐场读回', () => {
+  it('仅当前已录取场次提供考勤入口，缺少名称不暴露主键', async () => {
+    const start = new Date(Date.now() - 3600000).toISOString();
+    const end = new Date(Date.now() + 3600000).toISOString();
+    const session = { ...fixture.data.sessions[0]!, startAt: start, endAt: end };
+    const t = new FakeTransport([
+      page([
+        {
+          activityId: activity,
+          title,
+          activityTypeCode: fixture.data.activityTypeCode,
+          statusCode: 'published',
+          startAt: start,
+          endAt: end,
+          location: '集合点',
+          myRegistrationId: registration,
+          myRegistrationStatusCode: 'pass',
+          myRegisteredAt: start,
+        },
+      ]),
+      ok({
+        ...ownRow,
+        statusCode: 'pass',
+        sessionResults: [
+          { sessionId: session.id, statusCode: 'allocated' },
+          { sessionId: 'unresolved-private-key', statusCode: 'allocated' },
+        ],
+      }),
+      ok({ ...fixture.data, startAt: start, endAt: end, sessions: [session] }),
+    ]);
+    connectMember(
+      ports,
+      createWire(t, () => 'synthetic'),
+    );
+    wrapper = mount(MyActivitiesPage, {
+      global: {
+        stubs: {
+          RouterLink: { props: ['to'], template: '<a><slot /></a>' },
+          ActivityFeedbackPanel: true,
+        },
+      },
+    });
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('进入本场次考勤');
+    await findButton('展开场次结果')!.trigger('click');
+    await flushPromises();
+    expect(wrapper.findAll('a').filter((a) => a.text() === '进入本场次考勤')).toHaveLength(1);
+    expect(wrapper.text()).toContain('场次名称未提供');
+    expect(wrapper.text()).not.toContain('unresolved-private-key');
+  });
   it('按需查询结束活动的本人报名，只显示返回的场次及其三态', async () => {
     const [morning, afternoon, evening, other] = ['morning', 'afternoon', 'evening', 'other'].map(
       (id) => ({ ...fixture.data.sessions[0]!, id, name: `合成场次 ${id}` }),

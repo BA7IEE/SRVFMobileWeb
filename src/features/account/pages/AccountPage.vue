@@ -239,26 +239,18 @@ async function memberCode() {
         <p v-if="profile">昵称：{{ profile.nickname ?? '未设置' }}</p>
         <p v-else-if="profileNote" class="muted">{{ profileNote }}</p>
       </div>
+      <router-link to="/my/participation" class="identity-hours" aria-label="参与记录">
+        <span>参与记录 ›</span><strong>{{ participationSummary }}</strong>
+      </router-link>
     </section>
     <nav class="panel account-section" aria-labelledby="account-records">
-      <h2 id="account-records">我的记录</h2>
+      <h2 id="account-records">保险与证书</h2>
       <div class="account-links">
         <router-link to="/my/insurance" aria-label="我的保险"
           ><span>我的保险</span><small>{{ insuranceSummary }}</small></router-link
-        ><router-link to="/my/participation" aria-label="参与记录"
-          ><span>参与记录</span><small>{{ participationSummary }}</small></router-link
         ><router-link v-if="home" to="/my/certificates" aria-label="我的证书"
           ><span>我的证书</span><small>{{ certificateSummary }}</small></router-link
         >
-      </div>
-    </nav>
-    <nav v-if="home" class="panel account-section" aria-labelledby="account-team">
-      <h2 id="account-team">队内信息</h2>
-      <div class="account-links">
-        <router-link to="/my/notices"
-          >通知{{ unread === undefined ? '' : `（未读 ${unread}）` }}</router-link
-        ><router-link to="/my/contents">队内内容</router-link
-        ><router-link to="/my/team-join">入队进度</router-link>
       </div>
     </nav>
     <nav
@@ -270,6 +262,15 @@ async function memberCode() {
       <div class="account-links">
         <router-link v-if="getData().ordinaryActivities" to="/managed/work">活动办理</router-link
         ><router-link to="/managed/activities">我负责的活动</router-link>
+      </div>
+    </nav>
+    <nav v-if="home" class="panel account-section" aria-labelledby="account-team">
+      <h2 id="account-team">队内信息</h2>
+      <div class="account-links">
+        <router-link to="/my/notices"
+          >通知{{ unread === undefined ? '' : `（未读 ${unread}）` }}</router-link
+        ><router-link to="/my/contents">队内内容</router-link
+        ><router-link to="/my/team-join">入队进度</router-link>
       </div>
     </nav>
     <section class="panel account-section" aria-labelledby="account-tools">
@@ -308,7 +309,7 @@ async function memberCode() {
     </section>
     <form v-if="settings" class="panel" @submit.prevent="change">
       <h2>修改密码{{ mock ? '（仅模拟）' : '' }}</h2>
-      <p class="help">请勿填写真实密码。</p>
+      <p v-if="mock" class="help">请勿填写真实密码。</p>
       <label class="field"
         >{{ mock ? '原演示密码' : '原密码'
         }}<input v-model="old" type="password" autocomplete="off" /></label
@@ -361,11 +362,19 @@ async function memberCode() {
 </template>
 <style scoped>
 .account-page {
-  gap: var(--srvf-space-lg);
+  gap: var(--srvf-space-sm);
 }
 .member-identity {
   padding: var(--srvf-space-lg) var(--srvf-space-md);
   gap: var(--srvf-space-md);
+}
+.identity-hours {
+  display: grid;
+  gap: var(--srvf-space-xxs);
+  padding: var(--srvf-space-sm);
+  background: var(--srvf-navy-deep);
+  color: var(--srvf-text-on-inverse);
+  border-radius: var(--srvf-radius-control);
 }
 .identity-layout {
   display: grid;

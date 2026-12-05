@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { getData } from '../../../data';
 import type { RegistrationResult as ActivityRegistration } from '../../../data/models';
 import { useResource } from '../../../shared/composables/resource';
@@ -15,6 +15,19 @@ const filters = [
 ] as const;
 const view = ref<(typeof filters)[number]['key']>('all');
 const keyword = ref('');
+const day = ref('');
+const startDay = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai',
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+});
+function startTime(row: ActivityRegistration) {
+  return row.schedule ? Date.parse(row.schedule.startAt) : Infinity;
+}
+function dayOf(row: ActivityRegistration) {
+  return row.schedule ? startDay.format(new Date(row.schedule.startAt)) : '时间待确认';
+}
 const dateTime = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'Asia/Shanghai',
   dateStyle: 'medium',
@@ -31,6 +44,9 @@ function activityProgress(row: ActivityRegistration, now: number) {
   return { key: 'upcoming', label: row.schedule ? '待开始' : '时间待确认' } as const;
 }
 const { data, loading, error, load } = useResource(() => getData().registrations.getMyActivities());
+const days = computed(() => [
+  ...new Set([...(data.value ?? [])].sort((a, b) => startTime(a) - startTime(b)).map(dayOf)),
+]);
 const getSessionResults = getData().registrations.getSessionResults;
 const expanded = ref<ActivityRegistration>();
 const {
@@ -55,13 +71,29 @@ function toggleResults(row: ActivityRegistration) {
   expanded.value = expanded.value?.id === row.id ? undefined : row;
   if (expanded.value) void loadResults();
 }
+const clock = () => Date.parse(getData().controls?.now() ?? new Date().toISOString());
+const now = ref(clock());
+let tick: ReturnType<typeof setInterval>;
+onMounted(() => {
+  tick = setInterval(() => {
+    now.value = clock();
+  }, 15000);
+});
+onUnmounted(() => clearInterval(tick));
 const shown = computed(() => {
   const query = keyword.value.trim().toLocaleLowerCase();
-  const now = Date.parse(getData().controls?.now() ?? new Date().toISOString());
+  const rank = { ongoing: 0, upcoming: 1, ended: 2 };
   return (data.value ?? [])
-    .map((item) => ({ item, progress: activityProgress(item, now) }))
+    .map((item) => ({ item, progress: activityProgress(item, now.value) }))
+    .sort((a, b) => {
+      return (
+        rank[a.progress.key] - rank[b.progress.key] ||
+        (a.progress.key === 'ended' ? -1 : 1) * (startTime(a.item) - startTime(b.item))
+      );
+    })
     .filter(
       ({ item, progress }) =>
+        (!day.value || dayOf(item) === day.value) &&
         (view.value === 'all' || view.value === progress.key) &&
         (!query ||
           [item.title, item.schedule?.location ?? ''].some((value) =>
@@ -69,16 +101,66 @@ const shown = computed(() => {
           )),
     );
 });
+const next = computed(() =>
+  shown.value.find(
+    ({ item, progress }) =>
+      progress.key !== 'ended' && item.status !== 'cancelled' && item.serverStatus !== 'reject',
+  ),
+);
 const emptyText = computed(() =>
-  keyword.value.trim() || view.value !== 'all' ? '没有符合条件的活动' : '暂无报名关联的活动',
+  keyword.value.trim() || day.value || view.value !== 'all'
+    ? '没有符合条件的活动'
+    : '暂无报名关联的活动',
 );
 onMounted(() => void load());
 </script>
 <template>
   <div class="page">
     <div class="page-intro">
-      <h1>我的活动</h1>
+      <div>
+        <span class="section-label">{{ startDay.format(now) }} · 北京时间</span>
+        <h1>日程</h1>
+      </div>
+      <router-link v-if="getData().memberHome" to="/my/notices" class="text-button"
+        >通知</router-link
+      >
     </div>
+    <section v-if="data?.length === 0 && !loading && !error" class="panel next-duty">
+      <h2>暂无报名关联的活动</h2>
+      <router-link to="/activities" class="text-button">去找活动 ›</router-link>
+    </section>
+    <section
+      v-if="!loading && !error && next && !day && !keyword && view === 'all'"
+      class="panel next-duty"
+    >
+      <span class="section-label">{{
+        next.progress.key === 'ongoing' ? '正在进行' : '最近日程'
+      }}</span>
+      <h2>现在能办的事</h2>
+      <strong>{{ next.item.title }}</strong>
+      <p>
+        {{
+          next.item.schedule
+            ? dateTime.format(new Date(next.item.schedule.startAt))
+            : '活动时间待确认'
+        }}
+        ·
+        {{
+          next.item.serverStatus === 'pending'
+            ? '待录取'
+            : next.item.serverStatus === 'waitlisted'
+              ? '候补中'
+              : next.item.serverStatus === 'pass'
+                ? '报名已通过'
+                : '查看报名进度'
+        }}
+      </p>
+      <router-link
+        :to="{ name: 'activity', params: { activityId: next.item.activityId } }"
+        class="text-button"
+        >查看报名与场次 ›</router-link
+      >
+    </section>
     <section class="activity-filters" aria-label="查找我的活动">
       <div class="pill-filter" role="group" aria-label="活动进度">
         <button
@@ -91,6 +173,10 @@ onMounted(() => void load());
           {{ filter.label }}
         </button>
       </div>
+      <select v-if="days.length" v-model="day" aria-label="按活动开始日期筛选">
+        <option value="">全部开始日期</option>
+        <option v-for="date in days" :key="date" :value="date">{{ date }}</option>
+      </select>
       <input
         v-model="keyword"
         type="search"
@@ -101,7 +187,7 @@ onMounted(() => void load());
     <page-state
       :loading="loading"
       :error="error"
-      :empty="!shown.length"
+      :empty="Boolean(data?.length) && !shown.length"
       :empty-text="emptyText"
       @retry="load"
       ><article v-for="{ item, progress } in shown" :key="item.id" class="panel my-activity">
@@ -129,6 +215,9 @@ onMounted(() => void load());
             <dd>{{ item.schedule.location }}</dd>
           </div>
         </dl>
+        <p v-if="progress.key === 'ongoing' && item.serverStatus === 'pass'" class="help">
+          展开场次结果，查看已录取场次的考勤入口。
+        </p>
         <registration-result
           :result="
             sessionDetails?.registrationId === item.id
@@ -139,6 +228,7 @@ onMounted(() => void load());
             sessionDetails?.registrationId === item.id ? sessionDetails.activitySessions : undefined
           "
           :show-empty="sessionDetails?.registrationId === item.id && !resultsError"
+          :attendance-time="progress.key === 'ongoing' ? now : undefined"
           :links="progress.key !== 'ended'"
           compact
         />
@@ -181,6 +271,14 @@ onMounted(() => void load());
 </template>
 
 <style scoped>
+.page-intro {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.next-duty {
+  border-inline-start: 4px solid var(--srvf-fg-default);
+}
 .activity-filters {
   display: grid;
   gap: var(--srvf-space-xs);
@@ -193,6 +291,7 @@ onMounted(() => void load());
   gap: var(--srvf-space-xxs);
 }
 
+.activity-filters select,
 .activity-filters input {
   width: 100%;
   min-height: 44px;

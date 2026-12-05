@@ -1,4 +1,5 @@
 export function safeTarget(value: unknown): string {
+  if (value == null) return '/my/activities';
   if (
     typeof value !== 'string' ||
     value.length > 300 ||
@@ -8,6 +9,7 @@ export function safeTarget(value: unknown): string {
     return '/activities';
   const id = '[a-zA-Z0-9_-]{1,64}';
   const patterns = [
+    /^\/managed\/work$/,
     /^\/activities$/,
     new RegExp(`^/activities/${id}(?:/register(?:/invitation)?|/sessions/${id}/attendance)?$`),
     /^\/my(?:\/(?:activities|insurance|participation|notices|certificates|contents|team-join)(?:\/[a-zA-Z0-9_-]{1,64})?)?$/,

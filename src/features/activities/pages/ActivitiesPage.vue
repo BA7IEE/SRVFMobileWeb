@@ -54,7 +54,7 @@ const total = ref(0);
 let sequence = 0;
 let controller: AbortController | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
-const restorePages = Number.isInteger(saved.page) ? Math.min(50, Math.max(1, saved.page!)) : 1;
+const restorePages = Number.isInteger(saved.page) ? Math.max(1, saved.page!) : 1;
 const restoreScroll =
   typeof saved.scroll === 'number' && Number.isFinite(saved.scroll) ? Math.max(0, saved.scroll) : 0;
 function persist(scroll = window.scrollY) {
@@ -166,13 +166,8 @@ function dateParts(value: string) {
 </script>
 <template>
   <div class="page activities-page">
-    <h1 id="activity-board-title">活动日程</h1>
+    <h1 id="activity-board-title">找活动</h1>
     <section class="filter-panel" aria-label="活动筛选">
-      <label class="check-label available-filter">
-        <input v-model="available" type="checkbox" />{{
-          h5 ? '只看公开报名活动' : '只看可报名活动'
-        }}
-      </label>
       <div v-if="!h5 || !available" class="filter-controls">
         <input v-model="keyword" aria-label="搜索活动" type="search" placeholder="搜索活动" />
         <select v-model="type" aria-label="活动类型">
@@ -182,6 +177,14 @@ function dateParts(value: string) {
           </option>
         </select>
       </div>
+      <label class="check-label available-filter">
+        <input v-model="available" type="checkbox" />{{
+          h5 ? '只看公开报名活动' : '只看可报名活动'
+        }}
+      </label>
+      <p v-if="h5 && available" class="help">
+        公开报名列表不支持关键词和类型筛选。取消勾选可返回原筛选。
+      </p>
     </section>
     <page-state
       :loading="loading && !items.length"

@@ -204,7 +204,7 @@ test('本地相机拒绝有指引，服务失败可以重读，空态不冒充�
   await scenario(page, 'SYSTEM-01');
   await expect(page.getByText('模拟服务暂不可用，请重试')).toBeVisible();
   await page.getByRole('button', { name: '重新读取', exact: true }).click();
-  await expect(page.getByRole('heading', { name: '活动日程' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '找活动' })).toBeVisible();
   await scenario(page, 'LIST-EMPTY');
   await expect(page.getByRole('heading', { name: '没有符合条件的活动' })).toBeVisible();
 });

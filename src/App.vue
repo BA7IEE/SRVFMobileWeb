@@ -108,11 +108,11 @@ onUnmounted(() => {
       <router-view v-else-if="route.meta.public || auth.ready" :key="viewKey" />
     </main>
     <van-tabbar v-if="tabs" route safe-area-inset-bottom class="bottom-tabs">
-      <van-tabbar-item replace to="/activities" icon="calendar-o" aria-label="活动"
-        >活动</van-tabbar-item
+      <van-tabbar-item replace to="/my/activities" icon="calendar-o" aria-label="日程"
+        >日程</van-tabbar-item
       >
-      <van-tabbar-item replace to="/my/activities" icon="todo-list-o" aria-label="我的活动"
-        >我的活动</van-tabbar-item
+      <van-tabbar-item replace to="/activities" icon="search" aria-label="找活动"
+        >找活动</van-tabbar-item
       >
       <van-tabbar-item replace to="/my" icon="user-o" aria-label="我的">我的</van-tabbar-item>
     </van-tabbar>
