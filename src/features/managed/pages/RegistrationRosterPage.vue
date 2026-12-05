@@ -60,7 +60,10 @@ onMounted(() => void load());
           </select></label
         >
         <p v-if="visible.length" class="list-count">当前显示 {{ visible.length }} 条报名记录</p>
-        <p v-else class="list-count">没有符合条件的报名记录</p>
+        <template v-else>
+          <p class="list-count">没有符合条件的报名记录</p>
+          <p v-if="status || search.trim()" class="help">请调整筛选条件后重试。</p>
+        </template>
         <div v-for="row in visible" :key="row.id" class="list-row">
           <span>{{ row.name }}</span>
           <status-badge

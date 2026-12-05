@@ -122,16 +122,21 @@ export function connectMember(
     await wire.deleteInsurance(id, version);
   };
   ports.insurance.getEligibilityForActivity = async (id) => {
-    const { required, eligible } = await wire.registrationInsurance(id);
+    const { required, eligible } = await wire.registrationInsurance(id).catch((error: unknown) => {
+      const failure = appError(error);
+      if (['network', 'service-unavailable', 'contract-mismatch'].includes(failure.kind)) {
+        throw fail(
+          failure.kind,
+          '暂时无法核对保险条件，请重新读取；仍无法确认时，请联系活动负责人。',
+        );
+      }
+      throw error;
+    });
     return {
       activityId: id,
       required,
       status: eligible ? 'eligible' : 'ineligible',
-      explanation: !required
-        ? '活动未要求保险'
-        : eligible
-          ? '本人保险覆盖本次活动'
-          : '本人保险未覆盖本次活动',
+      explanation: !required ? '活动未要求保险' : eligible ? '符合本次报名条件' : '请补齐保险资料',
       checkedAt: new Date().toISOString(),
     };
   };

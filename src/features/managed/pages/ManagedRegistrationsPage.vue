@@ -133,6 +133,7 @@ async function review() {
         :error="error"
         :empty="!visible.length"
         empty-text="没有符合条件的报名记录"
+        :show-filter-hint="Boolean(filter || keyword.trim())"
         @retry="load"
         ><section class="panel">
           <p class="help">当前显示 {{ visible.length }} 条报名记录</p>

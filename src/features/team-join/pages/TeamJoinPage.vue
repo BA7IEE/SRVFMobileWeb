@@ -8,7 +8,7 @@ import PageState from '../../../shared/components/PageState.vue';
 import StatusBadge from '../../../shared/components/StatusBadge.vue';
 const { data, loading, error, load } = useResource(async () => {
   const home = getData().memberHome;
-  if (!home) throw fail('not-configured', '当前客户端未接通入队进度');
+  if (!home) throw fail('not-configured', '暂时无法查看入队进度，请稍后重试。');
   return home.getTeamJoin();
 });
 onMounted(() => void load());
@@ -17,7 +17,6 @@ onMounted(() => void load());
   <div class="page">
     <div class="page-intro">
       <h1>入队进度</h1>
-      <p class="muted">没有在途申请时，服务端会返回找不到记录。这表示当前没有申请，不是故障。</p>
     </div>
     <page-state :loading="loading" :error="error" @retry="load">
       <section v-if="data" class="panel">
@@ -35,11 +34,23 @@ onMounted(() => void load());
             }}
           </li>
         </ul>
+        <p v-if="data.status === 'joining'" class="muted">
+          请核对上方尚未满足的条件；如不清楚如何完成，请联系队伍负责人。
+        </p>
+        <p v-else-if="data.status === 'pending_evaluation'" class="muted">
+          请等待评估结果，无需重复申请。
+        </p>
+        <p v-else-if="data.status === 'approved'" class="muted">
+          请联系队伍负责人确认后续入队安排。
+        </p>
+        <p v-else-if="data.status === 'rejected'" class="muted">
+          如需了解未通过原因或能否再次申请，请联系队伍负责人。
+        </p>
       </section>
       <section v-else class="panel empty-state">
         <h2>当前没有在途入队申请</h2>
         <p class="muted">
-          发起申请需要本轮开放的部门。队员端没有部门清单接口，这里不能代填部门，也不能编造申请。
+          这里暂不能发起入队申请。如需申请，请联系队伍负责人确认开放部门和办理方式。
         </p>
       </section>
     </page-state>

@@ -1,13 +1,12 @@
 <script setup lang="ts">
-const live = __H5__;
+const mock = __MOCK__;
 </script>
 <template>
   <article class="page">
     <h1>隐私与使用说明</h1>
-    <section v-if="live" class="panel">
-      <h2>队员登录与设备权限</h2>
-      <p>同源服务通过安全 Cookie 恢复登录。退出会撤销当前登录并清理页面资料。</p>
-      <p>相机和定位按操作申请，离开页面后释放。请只提交办理报名或考勤所需信息。</p>
+    <section v-if="!mock" class="panel">
+      <h2>暂无法查看隐私政策</h2>
+      <p>如需了解个人信息的使用方式或咨询隐私问题，请联系队伍负责人。</p>
     </section>
     <section v-else class="panel">
       <h2>当前为演示稿</h2>
