@@ -142,8 +142,10 @@ export type RegistrationResult = {
   serverStatus?: 'pending' | 'pass' | 'reject' | 'cancelled' | 'waitlisted';
   /** 活动本身的状态。completed 与“结束时间已过”不是一回事。 */
   activityStatusCode?: 'draft' | 'published' | 'cancelled' | 'completed';
-  /** 正式分配读回；缺字段表示旧服务未提供该投影。 */
+  /** 正式分配读回；空数组表示服务已确认没有结果。 */
   sessionResults?: RegistrationSessionResult[];
+  /** 已确认报名，但逐场次详情读取失败。 */
+  sessionResultsUnavailable?: true;
   sessions: {
     id: string;
     name: string;

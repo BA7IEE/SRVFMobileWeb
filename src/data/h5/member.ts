@@ -167,8 +167,14 @@ export function connectMember(
   }
   ports.registrations.getSessionResults = async (registrationId, activityId) =>
     (await ownDetail(registrationId, activityId)).sessionResults;
-  async function withSessionResults(row: RegistrationResult): Promise<RegistrationResult> {
-    const detail = await ownDetail(row.id, row.activityId);
+  async function withSessionResults(
+    row: RegistrationResult,
+    assertIdentity: () => void,
+  ): Promise<RegistrationResult> {
+    // A failed detail read must not replace the confirmed list row or imply an empty projection.
+    const detail = await ownDetail(row.id, row.activityId).catch(() => undefined);
+    assertIdentity();
+    if (!detail) return { ...row, sessionResultsUnavailable: true };
     return {
       ...row,
       status: detail.statusCode === 'cancelled' ? 'cancelled' : 'submitted',
@@ -230,7 +236,7 @@ export function connectMember(
     const rows = await own(id);
     assertIdentity();
     const row = rows.find((x) => x.status !== 'cancelled') ?? rows[0];
-    return row ? withSessionResults(row) : null;
+    return row ? withSessionResults(row, assertIdentity) : null;
   };
   ports.activities.getMyParticipationContext = ports.registrations.getResult;
   ports.attendance.getMyHiddenSession = async (activityId, sessionId) => {
@@ -298,13 +304,7 @@ export function connectMember(
       assertIdentity();
       const row = (await own(intent.activityId)).find((r) => r.id === receipt.registrationId);
       assertIdentity();
-      if (row) {
-        // The list already confirmed the write. A failed projection read must not
-        // ask the member to upload or submit again.
-        const updated = await withSessionResults(row).catch(() => row);
-        assertIdentity();
-        return updated;
-      }
+      if (row) return await withSessionResults(row, assertIdentity);
     } catch {
       /* The write already has a receipt. Never retry it on a failed read. */
     }

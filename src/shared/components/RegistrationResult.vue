@@ -61,7 +61,13 @@ const sessionTones = {
       v-if="(!compact || showEmpty) && result.serverStatus && !result.sessionResults?.length"
       class="help"
     >
-      {{ result.sessionResults ? '暂无逐场次分配结果。' : '报名接口未提供逐场次分配结果。' }}
+      {{
+        result.sessionResultsUnavailable
+          ? '暂时无法读取逐场次分配结果，请稍后刷新。'
+          : result.sessionResults
+            ? '暂无逐场次分配结果。'
+            : '报名接口未提供逐场次分配结果。'
+      }}
     </p>
     <div class="result-sessions">
       <div v-for="s in result.sessionResults" :key="s.sessionId" class="result-session">

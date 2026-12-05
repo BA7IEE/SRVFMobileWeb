@@ -2,14 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { showConfirmDialog } from 'vant';
 import RegisterPage from '../../src/features/registrations/pages/RegisterPage.vue';
+import ActivityDetailPage from '../../src/features/activities/pages/ActivityDetailPage.vue';
 import MyActivitiesPage from '../../src/features/registrations/pages/MyActivitiesPage.vue';
 import OrdinaryActivityPage from '../../src/features/managed/pages/OrdinaryActivityPage.vue';
 import { connectMember } from '../../src/data/h5/member';
 import { createUnconfiguredPorts } from '../../src/data/unconfigured';
-import { FakeTransport, type WireResponse } from '../../src/data/wire/core';
+import { DeliveryError, FakeTransport, type WireResponse } from '../../src/data/wire/core';
 import { ordinaryActivities } from '../../src/data/wire/ordinary-activity';
 import { createWire } from '../../src/data/wire/operations';
 import { cleanupSession } from '../../src/shared/storage';
+import { fail } from '../../src/shared/errors';
 import fixture from '../fixtures/activity-detail.v1.json';
 
 const activity = fixture.data.id;
@@ -52,6 +54,7 @@ const rejection = (code: number, message: string): WireResponse => ({
   contentType: 'application/json',
   body: { code, message, data: null },
 });
+const projectionUnavailable = { ...rejection(50300, '服务暂不可用'), status: 503 };
 const page = (items: unknown[]) => ok({ items, page: 1, pageSize: 20, total: items.length });
 const ownRow = {
   id: registration,
@@ -87,7 +90,7 @@ function memberReads(
   rows: unknown[] = [],
   version: number | null = null,
   definition?: { fieldCode: string; sessionId: string },
-) {
+): [WireResponse, WireResponse, WireResponse, WireResponse] {
   const session = fixture.data.sessions.find((s) => s.code === 'none')!;
   const detail = ok({
     ...fixture.data,
@@ -200,6 +203,78 @@ describe('我的活动逐场读回', () => {
   });
 });
 describe('普通活动报名页', () => {
+  it.each([
+    ['活动详情', ActivityDetailPage],
+    ['报名页', RegisterPage],
+  ])('%s逐场详情 503 时仍展示本人报名头', async (_, pageComponent) => {
+    const [activityDetail, form, insurance, list] = memberReads(true, [ownRow]);
+    const reads =
+      pageComponent === ActivityDetailPage
+        ? [activityDetail, list, insurance]
+        : [activityDetail, form, insurance, list];
+    const transport = new FakeTransport([...reads, projectionUnavailable]);
+    connectMember(
+      ports,
+      createWire(transport, () => 'synthetic'),
+    );
+    wrapper = mount(pageComponent, {
+      global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
+    });
+    await flushPromises();
+    expect(wrapper.text()).toContain(title);
+    expect(wrapper.text()).toContain('待审核');
+    expect(wrapper.text()).toContain('暂时无法读取逐场次分配结果');
+    expect(wrapper.text()).not.toContain('暂无逐场次分配结果');
+    expect(wrapper.findAll('.result-session')).toHaveLength(0);
+    expect(wrapper.find('form').exists()).toBe(false);
+    expect(writes(transport)).toHaveLength(0);
+  });
+
+  it('逐场请求期间切换身份时，不返回旧身份的报名头', async () => {
+    let sameIdentity = true;
+    const t = new FakeTransport([
+      page([ownRow]),
+      async () => {
+        sameIdentity = false;
+        return projectionUnavailable;
+      },
+    ]);
+    connectMember(
+      ports,
+      createWire(t, () => 'synthetic'),
+      () => () => {
+        if (!sameIdentity) throw fail('cancelled', '身份已切换');
+      },
+    );
+    await expect(ports.registrations.getResult(activity)).rejects.toHaveProperty(
+      'kind',
+      'cancelled',
+    );
+    expect(t.requests).toHaveLength(2);
+  });
+
+  it('报名写回执未知时，仅凭本人列表恢复原报名，即使逐场详情 503', async () => {
+    const t = await openRegistration([
+      ...memberReads(),
+      new DeliveryError('unknown'),
+      page([ownRow]),
+      projectionUnavailable,
+    ]);
+    await submit();
+    const afterWrite = t.requests.length;
+    await findButton('查询原报名结果')!.trigger('click');
+    await flushPromises();
+    expect(t.requests.slice(afterWrite).map(({ method, path }) => [method, path])).toEqual([
+      ['GET', '/api/app/v1/my/registrations?page=1&pageSize=20'],
+      ['GET', `/api/app/v1/my/registrations/${registration}`],
+    ]);
+    expect(writes(t).map(({ method }) => method)).toEqual(['POST']);
+    expect(wrapper.text()).toContain('待审核');
+    expect(wrapper.text()).toContain('暂时无法读取逐场次分配结果');
+    expect(wrapper.text()).not.toContain('查询原报名结果');
+    expect(wrapper.find('form').exists()).toBe(false);
+  });
+
   it('公开报名关闭时，提交事件也不能触发确认或写入', async () => {
     const t = await openRegistration(memberReads(false));
     await submit();
