@@ -7,7 +7,12 @@ import MyActivitiesPage from '../../src/features/registrations/pages/MyActivitie
 import OrdinaryActivityPage from '../../src/features/managed/pages/OrdinaryActivityPage.vue';
 import { connectMember } from '../../src/data/h5/member';
 import { createUnconfiguredPorts } from '../../src/data/unconfigured';
-import { DeliveryError, FakeTransport, type WireResponse } from '../../src/data/wire/core';
+import {
+  DeliveryError,
+  FakeTransport,
+  type WireRequest,
+  type WireResponse,
+} from '../../src/data/wire/core';
 import { ordinaryActivities } from '../../src/data/wire/ordinary-activity';
 import { createWire } from '../../src/data/wire/operations';
 import { cleanupSession } from '../../src/shared/storage';
@@ -587,6 +592,178 @@ async function click(label: string) {
   await button.trigger('click');
   await flushPromises();
 }
+describe('发起人初次发布审核', () => {
+  const form = (version: number) =>
+    ok({
+      version,
+      fields: [
+        { ...noteField, fieldCode: 'attachment', typeCode: 'file', label: '活动材料' },
+        {
+          ...noteField,
+          fieldCode: 'optional',
+          typeCode: 'file',
+          label: '补充材料',
+          required: false,
+        },
+      ],
+    });
+  const draftList = page([
+    { activityId: activity, title, relationship: 'initiator', statusCode: 'draft' },
+  ]);
+  const draftDetail = (status: null | 'pending' | 'returned', reviewId = 'fixture-review') =>
+    ok({
+      activity: {
+        id: activity,
+        title,
+        statusCode: 'draft',
+        allocationModeCode: 'first_come',
+        location: '合成场地',
+        startAt,
+        endAt,
+      },
+      publishReview: { status, latestRequestId: status === null ? null : reviewId },
+      myResponsibility: null,
+    });
+  const reads = (status: null | 'pending' | 'returned', reviewId?: string) => [
+    draftList,
+    options,
+    draftDetail(status, reviewId),
+    ok({ activityId: activity, metricSelectionRevision: 1, metricRequirementCode: 'not_required' }),
+    page([{ sessionId: 'fixture-session', name: '合成场次' }]),
+    page([]),
+  ];
+  async function openDraft(afterOpen: Reply[]) {
+    const t = new FakeTransport([draftList, options, ...reads(null), ...afterOpen]);
+    ports.ordinaryActivities = ordinaryActivities(t);
+    wrapper = mount(OrdinaryActivityPage);
+    await flushPromises();
+    await click(title);
+    return t;
+  }
+  const receipt =
+    (status = 'pending', overrides: Record<string, unknown> = {}) =>
+    async ({ body }: WireRequest) =>
+      ok({
+        ...(body as object),
+        id: 'fixture-review',
+        activityId: activity,
+        requestType: 'initial',
+        status,
+        directPublish: false,
+        ...overrides,
+      });
+  it('核对必填文件，取消不写，确认后仅写一条初次待审', async () => {
+    vi.mocked(showConfirmDialog).mockRejectedValueOnce('cancel');
+    const confirm = pending<'confirm'>();
+    vi.mocked(showConfirmDialog).mockReturnValueOnce(confirm.promise);
+    const t = await openDraft([form(1), form(1), receipt(), ...reads('pending')]);
+    await click('提交发布审核');
+    expect(writes(t)).toHaveLength(0);
+    const dialog = vi.mocked(showConfirmDialog).mock.calls[0]?.[0];
+    expect(dialog?.message).toContain('必填文件：活动材料');
+    expect(dialog?.message).not.toContain('补充材料');
+    await click('提交发布审核');
+    expect(findButton('提交发布审核')?.element.disabled).toBe(true);
+    await click('提交发布审核');
+    expect(writes(t)).toHaveLength(0);
+    expect(showConfirmDialog).toHaveBeenCalledTimes(2);
+    confirm.resolve('confirm');
+    await flushPromises();
+    expect(writes(t)).toEqual([
+      expect.objectContaining({
+        method: 'POST',
+        path: '/api/app/v1/my/managed-activities/' + activity + '/publish-reviews',
+        body: {
+          operationKey: expect.any(String),
+          confirmation: true,
+          expectedRegistrationFormVersion: 1,
+        },
+        retry: 'none',
+      }),
+    ]);
+    expect(wrapper.get('[role=status]').text()).toContain('等待独立审核');
+    expect(findButton('提交发布审核')).toBeUndefined();
+  });
+  it('锁内发现换版后需重新预览和确认，并以新操作键提交', async () => {
+    const t = await openDraft([
+      form(1),
+      rejection(21036, '报名表版本不匹配'),
+      form(2),
+      receipt(),
+      ...reads('pending'),
+    ]);
+    await click('提交发布审核');
+    expect(wrapper.get('[role=status]').text()).toContain('报名表已变化');
+    expect(writes(t)).toHaveLength(1);
+    await click('提交发布审核');
+    expect(showConfirmDialog).toHaveBeenCalledTimes(2);
+    const [old, next] = writes(t).map(
+      (r) =>
+        r.body as {
+          operationKey: string;
+          expectedRegistrationFormVersion: number;
+        },
+    );
+    expect(old?.expectedRegistrationFormVersion).toBe(1);
+    expect(next?.expectedRegistrationFormVersion).toBe(2);
+    expect(next?.operationKey).not.toBe(old?.operationKey);
+  });
+  it('没有自定义表时提交显式 null，表单读取失败不会盲提', async () => {
+    const t = await openDraft([
+      new Error('form GET failed'),
+      ok(null),
+      receipt(),
+      ...reads('pending'),
+    ]);
+    await click('提交发布审核');
+    expect(showConfirmDialog).not.toHaveBeenCalled();
+    expect(writes(t)).toHaveLength(0);
+    await click('提交发布审核');
+    expect(writes(t)[0]?.body).toMatchObject({ expectedRegistrationFormVersion: null });
+    expect(wrapper.get('[role=status]').text()).toContain('等待独立审核');
+  });
+  it.each([
+    ['服务端已推进审核', 'unknown', 'returned'],
+    ['请求未落地', 'not-sent', 'pending'],
+  ] as const)('%s：丢失回执后以同键核对，不再确认或生成新键', async (_, delivery, status) => {
+    const t = await openDraft([
+      form(1),
+      new DeliveryError(delivery),
+      ...reads(status === 'returned' ? 'returned' : null),
+      receipt(status),
+      ...reads(status),
+    ]);
+    await click('提交发布审核');
+    expect(wrapper.get('[role=status]').text()).toContain('结果尚未确认');
+    await click('刷新记录');
+    await click('用原操作核对提审');
+    expect(showConfirmDialog).toHaveBeenCalledTimes(1);
+    expect(writes(t)).toHaveLength(2);
+    expect(writes(t)[1]?.body).toEqual(writes(t)[0]?.body);
+    expect(wrapper.get('[role=status]').text()).toContain(
+      status === 'returned' ? '审核状态已更新' : '等待独立审核',
+    );
+  });
+  it('回执绑定错误不得报成功；有效回执与读回不符时刷新不重发', async () => {
+    const t = await openDraft([
+      form(1),
+      receipt('pending', { operationKey: 'wrong-key' }),
+      receipt(),
+      ...reads('pending', 'other-review'),
+      ...reads('pending'),
+    ]);
+    await click('提交发布审核');
+    expect(wrapper.get('[role=status]').text()).toContain('结果尚未确认');
+    await click('用原操作核对提审');
+    expect(wrapper.get('[role=status]').text()).toContain('未能核对同一申请');
+    expect(findButton('用原操作核对提审')).toBeUndefined();
+    await click('刷新记录');
+    expect(wrapper.get('[role=status]').text()).toContain('等待独立审核');
+    expect(writes(t)).toHaveLength(2);
+    expect(writes(t)[1]?.body).toEqual(writes(t)[0]?.body);
+  });
+});
+
 async function openManager(afterOpen: Reply[]) {
   const t = new FakeTransport([
     directory,

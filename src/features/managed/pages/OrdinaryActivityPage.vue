@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { Button as VanButton, showConfirmDialog } from 'vant';
 import { getData } from '../../../data';
 import type { OrdinaryActivityPort } from '../../../data/wire/ordinary-activity';
-import { appError, fail } from '../../../shared/errors';
+import { appError, fail, RegistrationFormVersionError } from '../../../shared/errors';
 import { activityWorkStatus, rosterStatusLabel } from '../../../shared/labels';
 
 const port = getData().ordinaryActivities;
@@ -26,9 +26,17 @@ function needsAdmissionReadback(registrationId: string) {
   return currentUnconfirmed.value.some((entry) => entry.registrationId === registrationId);
 }
 const busy = ref(false),
+  confirmingReview = ref(false),
   message = ref(''),
   needsReadback = ref(false),
   creating = ref(false);
+type ReviewAttempt = {
+  operationKey: string;
+  version: number | null;
+  receipt?: Output<'submit'>;
+};
+const reviewAttempts = reactive(new Map<string, ReviewAttempt>());
+const currentReviewAttempt = computed(() => reviewAttempts.get(currentActivityId.value ?? ''));
 const form = reactive({
   title: '',
   organizationId: '',
@@ -56,7 +64,9 @@ const job = reactive({ sessionId: '', code: '', name: '', capacity: 1 });
 const editable = computed(
   () => selected.value?.status === 'draft' && selected.value.review !== 'pending',
 );
-const locked = computed(() => busy.value || needsReadback.value);
+const locked = computed(
+  () => busy.value || confirmingReview.value || needsReadback.value || !!currentReviewAttempt.value,
+);
 function iso(s: string) {
   return new Date(s).toISOString();
 }
@@ -109,12 +119,13 @@ async function read(id?: string, manualRefresh = false) {
   selected.value = d;
 }
 async function reload(id?: string) {
-  if (busy.value) return;
+  if (busy.value || confirmingReview.value) return;
   busy.value = true;
   message.value = '';
   try {
     await read(id, true);
     needsReadback.value = false;
+    if (id) reconcileReview(id);
   } catch (e) {
     message.value = appError(e).message;
   } finally {
@@ -192,18 +203,98 @@ async function addJob() {
     return d.id;
   }, '场次岗位已保存');
 }
-async function submit() {
-  const d = selected.value;
-  if (!port || !d) return;
-  try {
-    await showConfirmDialog({ title: '提交发布审核', message: d.title });
-  } catch {
+function reconcileReview(id: string) {
+  const attempt = reviewAttempts.get(id);
+  if (!attempt) return;
+  if (!attempt.receipt) {
+    message.value = '提审结果尚未确认，可用原操作再次核对，不会重复创建申请。';
     return;
   }
-  await command(async () => {
-    await port.submit(d.id);
-    return d.id;
-  }, '申请已提交，等待独立审核');
+  const d = selected.value;
+  if (
+    d?.id !== id ||
+    d.reviewId !== attempt.receipt.id ||
+    !d.review ||
+    (attempt.receipt.status !== 'pending' && d.review !== attempt.receipt.status)
+  ) {
+    message.value = '已收到提审回执，但当前记录未能核对同一申请。请刷新记录，不要重新提审。';
+    return;
+  }
+  reviewAttempts.delete(id);
+  message.value =
+    d.review === 'pending' ? '申请已提交，等待独立审核' : '已核对原提审申请，审核状态已更新。';
+}
+
+async function sendReview(id: string, attempt: ReviewAttempt, retry: boolean) {
+  if (!port) return;
+  busy.value = true;
+  message.value = '';
+  try {
+    try {
+      attempt.receipt = await port.submit(id, attempt.operationKey, attempt.version);
+    } catch (e) {
+      const error = appError(e);
+      if (e instanceof RegistrationFormVersionError) {
+        reviewAttempts.delete(id);
+        message.value = '报名表已变化，请重新核对后再提审。';
+      } else if (
+        !retry &&
+        ['validation', 'forbidden', 'not-found', 'conflict'].includes(error.kind)
+      ) {
+        reviewAttempts.delete(id);
+        message.value = '提审未提交：' + error.message;
+      } else {
+        reconcileReview(id);
+      }
+      return;
+    }
+    try {
+      await read(id);
+      reconcileReview(id);
+    } catch {
+      message.value = '已收到提审回执，但记录读取失败。请刷新核对，不要重新提审。';
+    }
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function retryReview() {
+  const id = currentActivityId.value;
+  const attempt = currentReviewAttempt.value;
+  if (!id || !attempt || attempt.receipt || busy.value || confirmingReview.value) return;
+  await sendReview(id, attempt, true);
+}
+
+async function submit() {
+  const d = selected.value;
+  if (!port || !d || locked.value || !editable.value) return;
+  confirmingReview.value = true;
+  message.value = '';
+  try {
+    const form = await port.registrationForm(d.id);
+    if (selected.value !== d) return;
+    const files = form?.fields.filter((field) => field.typeCode === 'file' && field.required) ?? [];
+    const summary = files.length
+      ? '必填文件：' + files.map((field) => field.label).join('、')
+      : '自定义报名表无必填文件。';
+    try {
+      await showConfirmDialog({
+        title: '提交发布审核',
+        message: d.title + '\n' + summary + '\n确认后将冻结当前配置，交独立审核员审核。',
+        confirmButtonText: '确认提审',
+      });
+    } catch {
+      return;
+    }
+    if (selected.value !== d) return;
+    reviewAttempts.set(d.id, { operationKey: crypto.randomUUID(), version: form?.version ?? null });
+    await sendReview(d.id, reviewAttempts.get(d.id)!, false);
+  } catch (e) {
+    message.value = appError(e).message;
+  } finally {
+    confirmingReview.value = false;
+  }
 }
 async function admit(r: Output<'registrations'>[number]) {
   const d = selected.value;
@@ -233,6 +324,9 @@ async function admit(r: Output<'registrations'>[number]) {
   );
 }
 onMounted(() => void reload());
+onBeforeUnmount(() => {
+  selected.value = undefined;
+});
 </script>
 <template>
   <div class="page">
@@ -249,8 +343,20 @@ onMounted(() => void reload());
         {{ selected?.canManage ? entry.name + '的录取结果' : '录取结果' }}尚未确认，请刷新核对。
       </p>
       <div class="row">
-        <button class="text-button" :disabled="busy" @click="reload(currentActivityId)">
+        <button
+          class="text-button"
+          :disabled="busy || confirmingReview"
+          @click="reload(currentActivityId)"
+        >
           刷新记录
+        </button>
+        <button
+          v-if="currentReviewAttempt && !currentReviewAttempt.receipt"
+          class="text-button"
+          :disabled="busy || confirmingReview"
+          @click="retryReview"
+        >
+          用原操作核对提审
         </button>
         <button
           v-if="organizations.length"
@@ -300,7 +406,7 @@ onMounted(() => void reload());
           v-for="a in activities"
           :key="a.id"
           class="text-button"
-          :disabled="busy"
+          :disabled="busy || confirmingReview"
           @click="reload(a.id)"
         >
           {{ a.title }}
