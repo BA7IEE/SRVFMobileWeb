@@ -114,6 +114,23 @@ export const useAuth = defineStore('auth', () => {
       throw e;
     }
   }
+  async function loginWecom(code: string, oauthState: string) {
+    const wecom = getData().wecom;
+    if (!wecom) throw fail('not-configured', '企业微信登录暂不可用');
+    clear();
+    state.value = 'anonymous';
+    message.value = '';
+    const id = epoch.value;
+    try {
+      const result = await wecom.login(code, oauthState);
+      if ((await identify(result.session, id)) !== epoch.value)
+        throw fail('cancelled', '身份已切换');
+      return result.returnPath;
+    } catch (e) {
+      if (id === epoch.value) message.value = appError(e).message;
+      throw e;
+    }
+  }
   async function logout() {
     clear();
     state.value = 'anonymous';
@@ -178,6 +195,7 @@ export const useAuth = defineStore('auth', () => {
     ready,
     restoreSession,
     login,
+    loginWecom,
     logout,
     refresh,
     ensureSession,

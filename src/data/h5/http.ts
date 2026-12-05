@@ -1,7 +1,7 @@
 import { fail } from '../../shared/errors';
 import type { WireResponse } from '../wire/core';
 
-// Keep cookies off Bearer requests. Only the three H5 session actions use the cookie.
+// Bearer endpoints omit credentials unless that exact operation also uses a WeCom nonce.
 export async function request(path: string, init: RequestInit): Promise<WireResponse> {
   const url = new URL(path, location.origin);
   if (
@@ -12,8 +12,15 @@ export async function request(path: string, init: RequestInit): Promise<WireResp
     url.pathname !== path.split('?')[0]
   )
     throw fail('not-configured', '队员端需要同源 HTTPS');
-  const cookieAction = /^\/api\/auth\/v1\/h5\/(login|refresh|logout)$/.test(url.pathname);
-  if (!(cookieAction && init.method === 'POST') && !url.pathname.startsWith('/api/app/v1/'))
+  const cookiePost =
+    init.method === 'POST' &&
+    /^\/api\/auth\/v1\/(h5\/(login|refresh|logout|login-wecom)|login-wecom\/authorize|wecom-bind\/authorize)$/.test(
+      url.pathname,
+    );
+  const cookiePut = init.method === 'PUT' && url.pathname === '/api/app/v1/me/wecom';
+  const cookieAction = cookiePost || cookiePut;
+  const passwordProof = init.method === 'POST' && url.pathname === '/api/auth/v1/step-up/password';
+  if (!cookieAction && !passwordProof && !url.pathname.startsWith('/api/app/v1/'))
     throw fail('not-configured', '接口未接通');
   let response: Response;
   try {

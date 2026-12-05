@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { Button as VanButton, Form as VanForm, Field as VanField, showDialog } from 'vant';
 import { useAuth } from '../store';
+import { openWecom } from '../wecom-return';
 import { getData } from '../../../data';
 import { router } from '../../../app/router';
 import { safeTarget } from '../../../app/router/safe-target';
@@ -22,6 +23,19 @@ const errors = computed(() =>
 );
 const mock = __MOCK__;
 const choices = getData().auth.getLoginOptions();
+const wecom = getData().wecom;
+async function startWecom() {
+  if (!wecom || loading.value) return;
+  loading.value = true;
+  error.value = '';
+  try {
+    openWecom(await wecom.authorizeLogin(safeTarget(route.query.returnTo)), 'login');
+  } catch (e) {
+    error.value = appError(e).message;
+  } finally {
+    loading.value = false;
+  }
+}
 async function submit() {
   if (composing.value || loading.value) return;
   submitted.value = true;
@@ -62,6 +76,7 @@ function choose(value: (typeof choices)[number]) {
         <h2 id="login-title">登录队员端</h2>
         <p class="help">使用队员账号继续。输入错误会在对应字段下方说明。</p>
       </div>
+      <p v-if="route.query.wecomBound === '1'" role="status">绑定已完成，请用企业微信重新登录。</p>
       <van-form
         class="login-form"
         @submit="submit"
@@ -96,7 +111,10 @@ function choose(value: (typeof choices)[number]) {
           :disabled="loading"
           >{{ mock ? '演示登录' : '登录' }}</van-button
         ></van-form
-      ><button
+      ><van-button v-if="wecom" block :disabled="loading" @click="startWecom"
+        >企业微信登录</van-button
+      >
+      <button
         class="text-button login-help"
         @click="
           showDialog({
