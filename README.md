@@ -1,5 +1,7 @@
 # SRVFMobileWeb
 
+> **当前能力与试用验收**：[以现行 H5 对接说明为准](docs/current-h5.md)。以下演练中的模拟场次结果不代表正式手机页面已接通；Release 发布不等于队员开放或生产切流。
+
 队员 H5 的同源 HTTPS 构建使用 `pnpm build:h5`，产物位于 `dist-h5/`。运行时需配对支持 H5 Cookie 会话的 Nest 后端，并在同一协议、主机和端口反向代理 `/api/`。现有未配置构建和合成演示仍可独立使用。部署与手机验收状态请按对应提交核实。[会话决定与运行条件](docs/adr-001-credentials.md)
 
 SRVF 队员移动端前端基础工程。使用 Vue 3、TypeScript、Vite、Vant 4、Pinia、Vue Router，按 Foundation V1.1 实现 13 个主页面和本地模拟流程。
