@@ -71,7 +71,7 @@ export const router = createRouter({
       meta: { title: '我的证书' },
     },
     {
-      path: '/my/notices',
+      path: '/my/notices/:noticeId([a-zA-Z0-9_-]{1,64})?',
       name: 'notices',
       component: () => import('../../features/notices/pages/NoticesPage.vue'),
       meta: { title: '通知' },

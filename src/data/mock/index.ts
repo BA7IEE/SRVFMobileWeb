@@ -472,7 +472,14 @@ export function createMockPorts(): Ports {
       },
       async getMyActivities() {
         await delay();
-        return clone(myResults());
+        return clone(
+          myResults().map((result) => {
+            const activity = activities.find((row) => row.id === result.activityId);
+            if (!activity) return result;
+            const { startAt, endAt, location } = activity;
+            return { ...result, schedule: { startAt, endAt, location } };
+          }),
+        );
       },
     },
     insurance: {
