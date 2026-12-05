@@ -14,7 +14,7 @@ const sessionViews = new WeakMap<object, ListView>();
 <script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted, nextTick } from 'vue';
 import { onBeforeRouteLeave } from 'vue-router';
-import { Button as VanButton } from 'vant';
+import { Button as VanButton, Icon as VanIcon } from 'vant';
 import { getData } from '../../../data';
 import { useAuth } from '../../auth/store';
 import type { ActivityListItem, AppError } from '../../../data/models';
@@ -145,46 +145,39 @@ const phases = {
   ended: '已结束',
   cancelled: '已取消',
 };
+const calendarLabel = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai',
+  month: 'numeric',
+  day: 'numeric',
+});
 function dateParts(value: string) {
   const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return { month: '待定', day: '--', time: '--:--' };
-  const parts = new Intl.DateTimeFormat('zh-CN', {
-    timeZone: 'Asia/Shanghai',
-    month: 'numeric',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).formatToParts(date);
-  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? '';
-  return {
-    month: `${part('month')}月`,
-    day: part('day'),
-    time: `${part('hour')}:${part('minute')}`,
-  };
+  if (!Number.isFinite(date.getTime())) return { month: '', day: '待定' };
+  const [month, day] = calendarLabel.formatToParts(date).filter((part) => part.type !== 'literal');
+  return { month: month?.value + '月', day: day?.value };
 }
 </script>
 <template>
   <div class="page activities-page">
-    <h1 id="activity-board-title">找活动</h1>
+    <div class="member-topline"><h1>找活动</h1></div>
     <section class="filter-panel" aria-label="活动筛选">
-      <div v-if="!h5 || !available" class="filter-controls">
+      <label v-if="!h5 || !available" class="discovery-search">
+        <van-icon name="search" aria-hidden="true" />
         <input v-model="keyword" aria-label="搜索活动" type="search" placeholder="搜索活动" />
-        <select v-model="type" aria-label="活动类型">
+      </label>
+      <div class="discovery-filters">
+        <select v-if="!h5 || !available" v-model="type" aria-label="活动类型">
           <option value="">全部类型</option>
           <option v-for="[code, label] in typeOptions" :key="code" :value="code">
             {{ label }}
           </option>
         </select>
+        <label class="check-label available-filter" :class="{ selected: available }">
+          <input v-model="available" type="checkbox" />{{
+            h5 ? '只看公开报名活动' : '只看可报名活动'
+          }}
+        </label>
       </div>
-      <label class="check-label available-filter">
-        <input v-model="available" type="checkbox" />{{
-          h5 ? '只看公开报名活动' : '只看可报名活动'
-        }}
-      </label>
-      <p v-if="h5 && available" class="help">
-        公开报名列表不支持关键词和类型筛选。取消勾选可返回原筛选。
-      </p>
     </section>
     <page-state
       :loading="loading && !items.length"
@@ -194,7 +187,10 @@ function dateParts(value: string) {
       @retry="load()"
     >
       <section class="activity-board" aria-labelledby="activity-board-title">
-        <span class="result-count">共 {{ total }} 项</span>
+        <div class="board-heading">
+          <h2 id="activity-board-title">{{ h5 && available ? '公开报名活动' : '活动列表' }}</h2>
+          <span class="result-count">共 {{ total }} 项</span>
+        </div>
         <div class="activity-list">
           <router-link
             v-for="a in items"
@@ -204,7 +200,6 @@ function dateParts(value: string) {
             ><div class="event-date" aria-hidden="true">
               <span class="event-month">{{ dateParts(a.startAt).month }}</span>
               <strong>{{ dateParts(a.startAt).day }}</strong>
-              <span class="event-time">{{ dateParts(a.startAt).time }}</span>
             </div>
             <div class="event-body">
               <div class="event-topline">
@@ -216,13 +211,13 @@ function dateParts(value: string) {
                 }}</status-badge>
               </div>
               <h2>{{ a.title }}</h2>
-              <p v-if="a.summary" class="event-summary">{{ a.summary }}</p>
               <div class="event-facts">
-                <p><span>时间</span>{{ beijing(a.startAt) }}</p>
-                <p><span>地点</span>{{ a.location }}</p>
+                <time :datetime="a.startAt">{{ beijing(a.startAt) }}</time>
+                <p v-if="a.location">{{ a.location }}</p>
               </div>
-            </div></router-link
-          >
+            </div>
+            <van-icon name="arrow" class="activity-arrow" aria-hidden="true" />
+          </router-link>
         </div>
         <div class="board-footer">
           <div v-if="error && items.length" class="error-box" role="alert">
@@ -246,31 +241,124 @@ function dateParts(value: string) {
 
 <style scoped>
 .activities-page {
-  gap: var(--srvf-space-xs);
+  gap: 15px;
 }
-
-.activities-page h1 {
-  font-size: var(--srvf-text-xl);
-}
-
 .filter-panel {
-  gap: var(--srvf-space-xxs);
-  padding-bottom: var(--srvf-space-xs);
+  gap: 8px;
+  padding: 0;
+  border-bottom: 0;
 }
-
-.filter-controls {
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: var(--srvf-space-xs);
+.discovery-search {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--srvf-border-default);
+  border-radius: 7px;
+  color: var(--srvf-fg-muted);
+  background: var(--srvf-bg-subtle);
 }
-
-.filter-controls input,
-.filter-controls select {
-  width: 100%;
-  min-width: 0;
+.discovery-search:focus-within {
+  box-shadow: var(--srvf-focus-ring);
+}
+.discovery-search input {
   min-height: 44px;
+  padding: 0;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
 }
-
-.result-count {
-  justify-self: end;
+.discovery-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.discovery-filters select,
+.available-filter {
+  width: auto;
+  max-width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--srvf-border-default);
+  border-radius: 6px;
+  color: var(--srvf-navy-deep);
+  background: var(--srvf-bg-surface);
+  font-size: 14px;
+}
+.available-filter {
+  padding: 0 10px;
+}
+.available-filter.selected {
+  background: var(--srvf-navy-deep);
+  color: var(--srvf-text-on-inverse);
+}
+.activity-board {
+  gap: 4px;
+}
+.board-heading {
+  align-items: baseline;
+  padding: 2px 0;
+}
+.board-heading h2 {
+  font-size: 18px;
+}
+.activity-list {
+  gap: 0;
+}
+.activity-card {
+  grid-template-columns: 42px minmax(0, 1fr) 12px;
+  gap: 12px;
+  padding: 13px 0;
+  border: 0;
+  border-top: 1px solid var(--srvf-border-default);
+  border-radius: 0;
+  box-shadow: none;
+  align-items: start;
+}
+.activity-card:last-child {
+  border-bottom: 1px solid var(--srvf-border-default);
+}
+.event-date {
+  padding: 5px 0;
+  align-content: center;
+  border: 0;
+  border-radius: 5px;
+  background: var(--srvf-bg-subtle);
+}
+.event-date strong {
+  font-size: 22px;
+}
+.event-body {
+  gap: 3px;
+}
+.event-topline {
+  justify-content: start;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.activity-card h2 {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.event-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  padding: 0;
+  border: 0;
+}
+.event-facts time,
+.event-facts p {
+  display: block;
+  color: var(--srvf-fg-muted);
+  font-size: 13px;
+}
+.activity-arrow {
+  align-self: center;
+  color: var(--srvf-fg-muted);
+}
+.board-footer {
+  margin-top: 7px;
 }
 </style>

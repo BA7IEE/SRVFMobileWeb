@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { Icon as VanIcon } from 'vant';
+import { beijing } from '../../../shared/time';
 import { getData } from '../../../data';
 import type { RegistrationResult as ActivityRegistration } from '../../../data/models';
 import { useResource } from '../../../shared/composables/resource';
@@ -28,11 +30,25 @@ function startTime(row: ActivityRegistration) {
 function dayOf(row: ActivityRegistration) {
   return row.schedule ? startDay.format(new Date(row.schedule.startAt)) : '时间待确认';
 }
-const dateTime = new Intl.DateTimeFormat('zh-CN', {
+const dayOfWeek = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'Asia/Shanghai',
-  dateStyle: 'medium',
-  timeStyle: 'short',
+  weekday: 'short',
 });
+const dayNumber = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Shanghai',
+  day: '2-digit',
+});
+const monthHeading = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai',
+  year: 'numeric',
+  month: 'long',
+});
+function endsOnStartDay(schedule: NonNullable<ActivityRegistration['schedule']>) {
+  return startDay.format(new Date(schedule.startAt)) === startDay.format(new Date(schedule.endAt));
+}
+function timeRange(schedule: NonNullable<ActivityRegistration['schedule']>) {
+  return `${beijing(schedule.startAt, false)} 至 ${beijing(schedule.endAt, !endsOnStartDay(schedule))}`;
+}
 function activityProgress(row: ActivityRegistration, now: number) {
   if (row.activityStatusCode === 'cancelled' || row.phase === 'cancelled')
     return { key: 'ended', label: '已取消' } as const;
@@ -124,6 +140,24 @@ const next = computed(() =>
         : item.status !== 'cancelled'),
   ),
 );
+const today = computed(() => startDay.format(now.value));
+const week = computed(() => {
+  const current = new Date(now.value + 8 * 60 * 60 * 1000);
+  const offset = (current.getUTCDay() + 6) % 7;
+  return Array.from({ length: 7 }, (_, index) => {
+    const date = now.value + (index - offset) * 86400000;
+    return {
+      key: startDay.format(date),
+      weekday: dayOfWeek.format(date),
+      number: dayNumber.format(date),
+    };
+  });
+});
+const spotlight = computed(() =>
+  !loading.value && !error.value && !day.value && !keyword.value && view.value === 'all'
+    ? next.value
+    : undefined,
+);
 const emptyText = computed(() =>
   keyword.value.trim() || day.value || view.value !== 'all'
     ? '没有符合条件的活动'
@@ -132,52 +166,74 @@ const emptyText = computed(() =>
 onMounted(() => void load());
 </script>
 <template>
-  <div class="page">
-    <div class="page-intro">
-      <div>
-        <span class="section-label">{{ startDay.format(now) }} · 北京时间</span>
-        <h1>日程</h1>
-      </div>
-      <router-link v-if="getData().memberHome" to="/my/notices" class="text-button"
-        >通知</router-link
-      >
+  <div class="page schedule-page">
+    <div class="member-topline">
+      <h1>日程</h1>
+      <small>{{ monthHeading.format(now) }}</small>
     </div>
-    <section v-if="data?.length === 0 && !loading && !error" class="panel next-duty">
-      <h2>暂无报名关联的活动</h2>
-      <router-link to="/activities" class="text-button">去找活动 ›</router-link>
-    </section>
-    <section
-      v-if="!loading && !error && next && !day && !keyword && view === 'all'"
-      class="panel next-duty"
-    >
-      <span class="section-label">{{
-        next.progress.key === 'ongoing' ? '正在进行' : '最近日程'
-      }}</span>
-      <h2>现在能办的事</h2>
-      <strong>{{ next.item.title }}</strong>
-      <p>
-        {{
-          next.item.schedule
-            ? dateTime.format(new Date(next.item.schedule.startAt))
-            : '活动时间待确认'
-        }}
-        ·
-        {{
-          next.item.serverStatus === 'pending'
+    <div class="week-strip" role="group" aria-label="本周日期">
+      <button
+        v-for="date in week"
+        :key="date.key"
+        type="button"
+        :aria-label="date.key"
+        :aria-current="date.key === today ? 'date' : undefined"
+        :aria-pressed="day === date.key"
+        :class="{ 'is-today': !day && date.key === today }"
+        @click="day = day === date.key ? '' : date.key"
+      >
+        <span>{{ date.key === today ? '今天' : date.weekday }}</span>
+        <strong>{{ date.number }}</strong>
+        <i :class="{ 'has-events': days.includes(date.key) }" aria-hidden="true"></i>
+      </button>
+    </div>
+    <section v-if="spotlight" class="next-duty" aria-label="下一场活动">
+      <div class="duty-topline">
+        <span>{{ spotlight.progress.key === 'ongoing' ? '正在进行' : '下一场活动' }}</span>
+        <span class="duty-status">{{
+          spotlight.item.serverStatus === 'pending'
             ? '待录取'
-            : next.item.serverStatus === 'waitlisted'
+            : spotlight.item.serverStatus === 'waitlisted'
               ? '候补中'
-              : next.item.serverStatus === 'pass'
+              : spotlight.item.serverStatus === 'pass'
                 ? '报名已通过'
                 : '查看报名进度'
-        }}
+        }}</span>
+      </div>
+      <div v-if="spotlight.item.schedule" class="duty-time">
+        <span>{{ dayOf(spotlight.item) }}</span>
+        <strong
+          >{{ beijing(spotlight.item.schedule.startAt, false)
+          }}<template v-if="endsOnStartDay(spotlight.item.schedule)"
+            >–{{ beijing(spotlight.item.schedule.endAt, false) }}</template
+          ></strong
+        >
+        <span v-if="!endsOnStartDay(spotlight.item.schedule)"
+          >至 {{ beijing(spotlight.item.schedule.endAt) }}</span
+        >
+      </div>
+      <h2>{{ spotlight.item.title }}</h2>
+      <p v-if="spotlight.item.schedule?.location" class="duty-location">
+        <van-icon name="location-o" /> {{ spotlight.item.schedule.location }}
       </p>
       <router-link
-        :to="{ name: 'activity', params: { activityId: next.item.activityId } }"
-        class="text-button"
-        >查看报名与场次 ›</router-link
+        :to="{ name: 'activity', params: { activityId: spotlight.item.activityId } }"
+        class="duty-action"
       >
+        {{ spotlight.item.serverStatus === 'pass' ? '查看场次与考勤' : '查看报名与场次' }}
+        <van-icon name="arrow" aria-hidden="true" />
+      </router-link>
     </section>
+    <section v-if="data?.length === 0 && !loading && !error" class="no-duty">
+      <h2>暂无报名关联的活动</h2>
+      <router-link to="/activities" class="text-button">去找活动</router-link>
+    </section>
+    <div class="agenda-heading">
+      <h2>{{ day || '活动安排' }}</h2>
+      <router-link to="/my/participation" class="text-button"
+        >参与记录 <van-icon name="arrow"
+      /></router-link>
+    </div>
     <section class="activity-filters" aria-label="查找我的活动">
       <div class="pill-filter" role="group" aria-label="活动进度">
         <button
@@ -190,16 +246,19 @@ onMounted(() => void load());
           {{ filter.label }}
         </button>
       </div>
-      <select v-if="days.length" v-model="day" aria-label="按活动开始日期筛选">
-        <option value="">全部开始日期</option>
-        <option v-for="date in days" :key="date" :value="date">{{ date }}</option>
-      </select>
-      <input
-        v-model="keyword"
-        type="search"
-        aria-label="搜索我的活动"
-        placeholder="搜索活动名称或地点"
-      />
+      <div v-if="days.length" class="agenda-search">
+        <input
+          v-model="keyword"
+          type="search"
+          aria-label="搜索我的活动"
+          placeholder="搜索我的活动"
+        />
+        <select v-model="day" aria-label="按活动开始日期筛选">
+          <option value="">全部日期</option>
+          <option v-if="day && !days.includes(day)" :value="day">{{ day }}</option>
+          <option v-for="date in days" :key="date" :value="date">{{ date }}</option>
+        </select>
+      </div>
     </section>
     <page-state
       :loading="loading"
@@ -207,85 +266,78 @@ onMounted(() => void load());
       :empty="Boolean(data?.length) && !shown.length"
       :empty-text="emptyText"
       @retry="load"
-      ><article v-for="{ item, progress } in shown" :key="item.id" class="panel my-activity">
-        <div class="activity-heading">
-          <h2>{{ item.title }}</h2>
-          <status-badge :tone="progress.key === 'ongoing' ? 'success' : 'neutral'">{{
-            progress.label
-          }}</status-badge>
+      ><article v-for="{ item, progress } in shown" :key="item.id" class="my-activity">
+        <div v-if="item.schedule" class="agenda-date" aria-hidden="true">
+          <strong>{{ dayNumber.format(new Date(item.schedule.startAt)) }}</strong>
+          <span>{{ dayOfWeek.format(new Date(item.schedule.startAt)) }}</span>
         </div>
-        <dl v-if="item.schedule" class="schedule-facts">
-          <div>
-            <dt>时间</dt>
-            <dd>
-              <time :datetime="item.schedule.startAt">{{
-                dateTime.format(new Date(item.schedule.startAt))
-              }}</time>
-              至
-              <time :datetime="item.schedule.endAt">{{
-                dateTime.format(new Date(item.schedule.endAt))
-              }}</time>
-            </dd>
+        <div class="agenda-entry">
+          <div class="activity-heading">
+            <h3>{{ item.title }}</h3>
+            <status-badge :tone="progress.key === 'ongoing' ? 'success' : 'neutral'">{{
+              progress.label
+            }}</status-badge>
           </div>
-          <div v-if="item.schedule.location">
-            <dt>地点</dt>
-            <dd>{{ item.schedule.location }}</dd>
-          </div>
-        </dl>
-        <p v-if="progress.key === 'ongoing' && item.serverStatus === 'pass'" class="help">
-          展开场次结果，查看已录取场次的考勤入口。
-        </p>
-        <registration-result
-          :result="item"
-          :activity-sessions="
-            sessionDetails?.registrationId === item.id ? sessionDetails.activitySessions : undefined
-          "
-          :show-empty="sessionDetails?.registrationId === item.id && !resultsError"
-          :names-unavailable="
-            sessionDetails?.registrationId === item.id && sessionDetails.activityReadFailed
-          "
-          :links="
-            item.activityStatusCode !== 'cancelled' && item.activityStatusCode !== 'completed'
-          "
-          compact
-        />
-        <p
-          v-if="sessionDetails?.registrationId === item.id && sessionDetails.activityReadFailed"
-          role="status"
-        >
-          场次资料读取失败，报名分配结果已保留。
-          <button type="button" class="text-button" @click="loadResults">重新读取场次资料</button>
-        </p>
-        <page-state
-          v-if="expanded?.id === item.id"
-          :loading="resultsLoading"
-          :error="resultsError"
-          @retry="loadResults"
-        />
-        <div class="activity-actions">
-          <button
-            v-if="getSessionResults"
-            type="button"
-            class="text-button"
-            :aria-expanded="expanded?.id === item.id"
-            @click="toggleResults(item)"
-          >
-            {{ expanded?.id === item.id ? '收起场次结果' : '展开场次结果' }}
-          </button>
-          <router-link
-            v-if="progress.key !== 'ended'"
-            class="text-button activity-destination"
-            :to="{ name: 'activity', params: { activityId: item.activityId } }"
-          >
-            活动详情 ›
-          </router-link>
-          <router-link v-else to="/my/participation" class="text-button activity-destination"
-            >查看参与记录 ›</router-link
-          >
-          <activity-feedback-panel
-            v-if="item.activityStatusCode === 'completed'"
-            :activity-id="item.activityId"
+          <p v-if="item.schedule" class="agenda-time">
+            <time :datetime="item.schedule.startAt"
+              >{{ dayOf(item) }} {{ timeRange(item.schedule) }}</time
+            >
+          </p>
+          <p v-if="item.schedule?.location" class="agenda-time">{{ item.schedule.location }}</p>
+          <registration-result
+            :result="item"
+            :activity-sessions="
+              sessionDetails?.registrationId === item.id
+                ? sessionDetails.activitySessions
+                : undefined
+            "
+            :show-empty="sessionDetails?.registrationId === item.id && !resultsError"
+            :names-unavailable="
+              sessionDetails?.registrationId === item.id && sessionDetails.activityReadFailed
+            "
+            :links="
+              item.activityStatusCode !== 'cancelled' && item.activityStatusCode !== 'completed'
+            "
+            compact
           />
+          <p
+            v-if="sessionDetails?.registrationId === item.id && sessionDetails.activityReadFailed"
+            role="status"
+          >
+            场次资料读取失败，报名分配结果已保留。
+            <button type="button" class="text-button" @click="loadResults">重新读取场次资料</button>
+          </p>
+          <page-state
+            v-if="expanded?.id === item.id"
+            :loading="resultsLoading"
+            :error="resultsError"
+            @retry="loadResults"
+          />
+          <div class="activity-actions">
+            <button
+              v-if="getSessionResults"
+              type="button"
+              class="text-button"
+              :aria-expanded="expanded?.id === item.id"
+              @click="toggleResults(item)"
+            >
+              {{ expanded?.id === item.id ? '收起场次结果' : '展开场次结果' }}
+            </button>
+            <router-link
+              v-if="progress.key !== 'ended'"
+              class="text-button activity-destination"
+              :to="{ name: 'activity', params: { activityId: item.activityId } }"
+            >
+              活动详情 ›
+            </router-link>
+            <router-link v-else to="/my/participation" class="text-button activity-destination"
+              >查看参与记录 ›</router-link
+            >
+            <activity-feedback-panel
+              v-if="item.activityStatusCode === 'completed'"
+              :activity-id="item.activityId"
+            />
+          </div>
         </div></article
     ></page-state>
     <p class="safety-note">
@@ -295,91 +347,205 @@ onMounted(() => void load());
 </template>
 
 <style scoped>
-.page-intro {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+.schedule-page {
+  gap: 16px;
+}
+.week-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--srvf-border-default);
+}
+.week-strip button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1px;
+  min-width: 0;
+  height: 58px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--srvf-navy-deep);
+}
+.week-strip button span,
+.agenda-date span {
+  font-size: 11px;
+}
+.week-strip button strong,
+.agenda-date strong {
+  font-size: 20px;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.week-strip button i {
+  height: 4px;
+  width: 4px;
+  border-radius: 50%;
+}
+.week-strip button i.has-events {
+  background: var(--srvf-red-bright);
+}
+.week-strip button[aria-pressed='true'],
+.week-strip .is-today {
+  background: var(--srvf-navy-deep);
+  color: var(--srvf-text-on-inverse);
 }
 .next-duty {
-  border-inline-start: 4px solid var(--srvf-fg-default);
+  display: grid;
+  gap: 8px;
+  padding: 15px 16px 16px;
+  border-radius: 12px;
+  background:
+    repeating-radial-gradient(
+      ellipse at 91% 46%,
+      transparent 0 11px,
+      rgb(190 217 232 / 11%) 12px,
+      transparent 13px 24px
+    ),
+    var(--srvf-duty-bg);
+  color: var(--srvf-text-on-inverse);
+}
+.duty-topline,
+.duty-action,
+.agenda-heading,
+.activity-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.duty-topline {
+  color: var(--srvf-duty-muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+.duty-status {
+  padding: 2px 7px;
+  border: 1px solid var(--srvf-duty-border);
+  border-radius: 4px;
+  color: var(--srvf-text-on-inverse);
+  font-size: 12px;
+}
+.duty-time {
+  display: grid;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.duty-time span {
+  font-size: 12px;
+  color: var(--srvf-duty-muted);
+}
+.duty-time strong {
+  font-size: clamp(24px, 8vw, 36px);
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+}
+.next-duty h2 {
+  color: inherit;
+  font-size: 21px;
+  line-height: 1.28;
+  overflow-wrap: anywhere;
+}
+.duty-location {
+  font-size: 13px;
+  color: var(--srvf-duty-muted);
+  overflow-wrap: anywhere;
+}
+.duty-action {
+  min-height: 46px;
+  margin-top: 3px;
+  padding: 0 13px;
+  border-radius: 7px;
+  background: var(--srvf-red-deep);
+  color: var(--srvf-text-on-inverse);
+  font-weight: 750;
+}
+.duty-action:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+.agenda-heading h2,
+.no-duty h2 {
+  font-size: 18px;
+}
+.agenda-heading .text-button {
+  color: var(--srvf-navy-deep);
+  flex-shrink: 0;
+}
+.no-duty {
+  padding: 16px;
+  background: var(--srvf-bg-subtle);
+  border-radius: 7px;
 }
 .activity-filters {
   display: grid;
-  gap: var(--srvf-space-xs);
-  margin-bottom: var(--srvf-space-sm);
+  gap: 7px;
 }
-
 .activity-filters .pill-filter {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--srvf-space-xxs);
+  gap: 4px;
 }
-
-.activity-filters select,
-.activity-filters input {
-  width: 100%;
+.activity-filters .pill-filter button {
   min-height: 44px;
-  padding: 0 var(--srvf-space-sm);
-  border: 1px solid var(--srvf-border-default);
-  border-radius: var(--srvf-radius-control);
-  background: var(--srvf-bg-surface);
-  color: var(--srvf-fg-default);
-  font: inherit;
+  padding-inline: 4px;
 }
-
+.agenda-search {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 0.85fr);
+  gap: 7px;
+}
+.agenda-search input,
+.agenda-search select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border-radius: 6px;
+  font-size: 13px;
+}
 .my-activity {
   display: grid;
-  gap: var(--srvf-space-xs);
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 11px;
+  padding: 13px 0;
+  border-top: 1px solid var(--srvf-border-default);
 }
-
-.activity-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--srvf-space-xs);
+.my-activity:last-child {
+  border-bottom: 1px solid var(--srvf-border-default);
 }
-
-.activity-heading h2 {
+.agenda-date {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  color: var(--srvf-navy-deep);
+}
+.agenda-entry {
+  grid-column: 2;
+  display: grid;
+  gap: 4px;
   min-width: 0;
-  margin: 0;
+}
+.activity-heading {
+  align-items: flex-start;
+}
+.activity-heading h3 {
+  font-size: 16px;
   overflow-wrap: anywhere;
 }
-
 .activity-heading > :last-child {
   flex-shrink: 0;
 }
-
-.schedule-facts {
-  display: grid;
-  gap: var(--srvf-space-xxs);
-  margin: 0;
-  font-size: var(--srvf-text-sm);
-}
-
-.schedule-facts div {
-  display: grid;
-  grid-template-columns: 2.5em minmax(0, 1fr);
-}
-
-.schedule-facts dt {
+.agenda-time {
+  font-size: 13px;
   color: var(--srvf-fg-muted);
-}
-
-.schedule-facts dd {
-  margin: 0;
   overflow-wrap: anywhere;
 }
-
-.my-activity :deep(.registration-result),
-.activity-actions {
-  padding-top: var(--srvf-space-xs);
-  border-top: 1px solid var(--srvf-border-default);
-}
-
 .activity-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 var(--srvf-space-sm);
+  gap: 0 12px;
 }
 .activity-destination {
   text-decoration: underline;

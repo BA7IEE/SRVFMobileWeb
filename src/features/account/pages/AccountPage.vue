@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue';
-import { Button as VanButton, showConfirmDialog, showDialog } from 'vant';
+import { Button as VanButton, Icon as VanIcon, showConfirmDialog, showDialog } from 'vant';
 import { useAuth } from '../../auth/store';
 import { openWecom } from '../../auth/wecom-return';
 import { router } from '../../../app/router';
@@ -19,7 +19,8 @@ const profileNote = ref('');
 const avatarUrl = ref('');
 const unread = ref<number>();
 const insuranceSummary = ref('保险摘要读取中');
-const participationSummary = ref('参与摘要读取中');
+const participation = ref<{ hours: string | null; points: string | null }>();
+const participationUnavailable = ref(false);
 const certificateSummary = ref('证书摘要读取中');
 const nickname = ref('');
 const nicknameMessage = ref('');
@@ -121,13 +122,10 @@ onMounted(() => {
   void getData()
     .participation.getSummary()
     .then((summary) => {
-      participationSummary.value =
-        summary.hours === null && summary.points === null
-          ? '正式结果待认定'
-          : `正式时长 ${decimal(summary.hours, '小时')} · 贡献 ${decimal(summary.points, '分')}`;
+      participation.value = summary;
     })
     .catch(() => {
-      participationSummary.value = '摘要暂不可读';
+      participationUnavailable.value = true;
     });
   void home
     .listCertificates(1)
@@ -222,28 +220,39 @@ async function memberCode() {
 </script>
 <template>
   <div class="page account-page">
-    <section class="panel member-identity" aria-labelledby="member-name">
+    <div class="member-topline"><h1>我的</h1></div>
+    <section class="member-identity" aria-labelledby="member-name">
       <div class="identity-layout">
         <img v-if="avatarUrl" class="avatar avatar-photo" :src="avatarUrl" alt="" />
         <span v-else class="avatar" aria-hidden="true">{{
-          auth.member?.name?.slice(-1) ?? '队'
+          auth.member?.name?.match(/[\p{Script=Han}]/u)?.[0] ?? '队'
         }}</span>
         <div class="identity-copy">
-          <span class="section-label">队员身份</span>
-          <h1 id="member-name">{{ auth.member?.name ?? '未提供' }}</h1>
+          <h2 id="member-name">{{ auth.member?.name ?? '未提供' }}</h2>
           <p class="member-number">队员编号：{{ auth.member?.number ?? '未提供' }}</p>
           <p class="muted">{{ auth.member?.identity ?? '未提供' }}</p>
         </div>
       </div>
       <div class="identity-meta">
-        <p v-if="profile">昵称：{{ profile.nickname ?? '未设置' }}</p>
+        <p v-if="profile?.nickname">昵称：{{ profile.nickname }}</p>
         <p v-else-if="profileNote" class="muted">{{ profileNote }}</p>
       </div>
-      <router-link to="/my/participation" class="identity-hours" aria-label="参与记录">
-        <span>参与记录 ›</span><strong>{{ participationSummary }}</strong>
-      </router-link>
     </section>
-    <nav class="panel account-section" aria-labelledby="account-records">
+    <router-link to="/my/participation" class="identity-hours" aria-label="参与记录">
+      <div class="record-heading">
+        <span>参与记录</span><van-icon name="arrow" aria-hidden="true" />
+      </div>
+      <div v-if="participation" class="record-totals">
+        <div>
+          <small>正式时长</small><strong>{{ decimal(participation.hours, '小时') }}</strong>
+        </div>
+        <div>
+          <small>贡献值</small><strong>{{ decimal(participation.points, '分') }}</strong>
+        </div>
+      </div>
+      <small v-else>{{ participationUnavailable ? '暂时无法读取汇总' : '正在读取汇总' }}</small>
+    </router-link>
+    <nav class="account-section" aria-labelledby="account-records">
       <h2 id="account-records">保险与证书</h2>
       <div class="account-links">
         <router-link to="/my/insurance" aria-label="我的保险"
@@ -253,18 +262,14 @@ async function memberCode() {
         >
       </div>
     </nav>
-    <nav
-      v-if="auth.member?.managed"
-      class="panel account-section"
-      aria-labelledby="account-managed"
-    >
+    <nav v-if="auth.member?.managed" class="account-section" aria-labelledby="account-managed">
       <h2 id="account-managed">负责工作</h2>
       <div class="account-links">
         <router-link v-if="getData().ordinaryActivities" to="/managed/work">活动办理</router-link
         ><router-link to="/managed/activities">我负责的活动</router-link>
       </div>
     </nav>
-    <nav v-if="home" class="panel account-section" aria-labelledby="account-team">
+    <nav v-if="home" class="account-section" aria-labelledby="account-team">
       <h2 id="account-team">队内信息</h2>
       <div class="account-links">
         <router-link to="/my/notices"
@@ -273,7 +278,7 @@ async function memberCode() {
         ><router-link to="/my/team-join">入队进度</router-link>
       </div>
     </nav>
-    <section class="panel account-section" aria-labelledby="account-tools">
+    <section class="account-section" aria-labelledby="account-tools">
       <h2 id="account-tools">现场与账户</h2>
       <div class="account-links">
         <button class="text-button" :disabled="codeBusy" @click="memberCode">
@@ -343,10 +348,6 @@ async function memberCode() {
         {{ nicknameMessage }}
       </p>
       <van-button type="primary" native-type="submit" :loading="nicknameBusy">保存昵称</van-button>
-      <p class="help">
-        头像上传和删除使用文件接口。当前队员传输只发送 JSON
-        和考勤二维码，这里不能更换或删除头像。没有可用头像时仍显示姓名字。
-      </p>
     </form>
     <van-button plain class="logout-button" @click="logout">退出 / 切换账号</van-button
     ><credential-popup
@@ -362,68 +363,101 @@ async function memberCode() {
 </template>
 <style scoped>
 .account-page {
-  gap: var(--srvf-space-sm);
+  gap: 16px;
 }
 .member-identity {
-  padding: var(--srvf-space-lg) var(--srvf-space-md);
-  gap: var(--srvf-space-md);
+  display: grid;
+  gap: 8px;
+  padding: 2px 0;
 }
 .identity-hours {
   display: grid;
-  gap: var(--srvf-space-xxs);
-  padding: var(--srvf-space-sm);
-  background: var(--srvf-navy-deep);
+  gap: 12px;
+  padding: 13px 15px;
+  background: var(--srvf-duty-bg);
   color: var(--srvf-text-on-inverse);
-  border-radius: var(--srvf-radius-control);
+  border-radius: 9px;
+}
+.record-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 650;
+}
+.record-totals {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.record-totals > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.record-totals > div + div {
+  border-left: 1px solid var(--srvf-duty-border);
+  padding-left: 12px;
+}
+.identity-hours small {
+  font-size: 12px;
+  color: var(--srvf-duty-muted);
+}
+.identity-hours strong {
+  font-variant-numeric: tabular-nums;
+  font-size: 19px;
+  overflow-wrap: anywhere;
 }
 .identity-layout {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
-  gap: var(--srvf-space-md);
+  grid-template-columns: 54px minmax(0, 1fr);
+  gap: 13px;
   align-items: center;
 }
 .identity-copy {
   min-width: 0;
   display: grid;
-  gap: 3px;
+  gap: 2px;
 }
-.identity-copy h1 {
-  font-size: var(--srvf-text-xxl);
-  letter-spacing: -0.01em;
+.identity-copy h2 {
+  font-size: 23px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 .member-number {
-  font-size: 15px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
+  color: var(--srvf-fg-muted);
+}
+.identity-copy .muted {
+  font-size: 13px;
 }
 .avatar {
-  width: 64px;
-  height: 64px;
+  width: 54px;
+  height: 54px;
   display: grid;
   place-items: center;
-  background: var(--srvf-navy-deep);
-  color: var(--srvf-text-on-inverse);
-  border-radius: 18px;
-  font-size: 24px;
+  background: var(--srvf-navy-tint);
+  color: var(--srvf-navy-deep);
+  border-radius: 50%;
+  font-size: 23px;
   font-weight: 750;
 }
 .avatar-photo {
   object-fit: cover;
 }
 .identity-meta {
-  border-top: var(--srvf-hairline) solid var(--srvf-border-default);
-  padding-top: var(--srvf-space-sm);
-  color: var(--srvf-fg-muted);
-  font-size: var(--srvf-text-sm);
-}
-.account-section {
-  padding: var(--srvf-space-xxs) var(--srvf-space-md);
-  gap: 0;
-}
-.account-section > h2 {
-  padding: var(--srvf-space-sm) 0 var(--srvf-space-xs);
   color: var(--srvf-fg-muted);
   font-size: 13px;
-  font-weight: 650;
+}
+.identity-meta:empty {
+  display: none;
+}
+.account-section > h2 {
+  padding: 0 0 7px;
+  border-bottom: 1px solid var(--srvf-border-default);
+  color: var(--srvf-navy-deep);
+  font-size: 16px;
 }
 .account-links {
   display: grid;
@@ -432,8 +466,8 @@ async function memberCode() {
 .account-links > button {
   justify-self: stretch;
   width: 100%;
-  min-height: 52px;
-  padding: 10px 0;
+  min-height: 46px;
+  padding: 6px 0;
   color: var(--srvf-fg-default);
   font-size: var(--srvf-text-base);
   font-weight: 560;

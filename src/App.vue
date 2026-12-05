@@ -2,6 +2,7 @@
 import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { Icon as VanIcon, Tabbar as VanTabbar, TabbarItem as VanTabbarItem } from 'vant';
+import { getData } from './data';
 import { useAuth } from './features/auth/store';
 import { router } from './app/router';
 import { cleanupDevices } from './shared/storage';
@@ -15,6 +16,7 @@ const MockPanel = __MOCK__
   ? defineAsyncComponent(() => import('./devtools/ScenarioPanel.vue'))
   : undefined;
 const mock = __MOCK__;
+const hasNotices = Boolean(getData().memberHome);
 const tabs = computed(() => Boolean(route.meta.tab) && auth.ready);
 const showBack = computed(() => {
   if (route.meta.tab || route.name === 'login' || route.name === 'password-recovery') return false;
@@ -88,13 +90,21 @@ onUnmounted(() => {
           <van-icon name="arrow-left" />
         </button>
         <span v-else class="brand-lockup" aria-label="SRVF 队员端">
-          <span class="brand-sigil" aria-hidden="true">SR</span>
+          <span class="brand-sigil" aria-hidden="true"></span>
           <span class="brand-wordmark">SRVF<span>队员端</span></span>
         </span>
         <strong v-if="!route.meta.tab && route.name !== 'login'" class="app-page-title">{{
           route.meta.title
         }}</strong>
-        <span class="header-right">{{ route.meta.tab ? '深圳公益救援队' : 'SRVF' }}</span>
+        <router-link
+          v-if="tabs && hasNotices"
+          to="/my/notices"
+          class="icon-button notices-link"
+          aria-label="通知"
+        >
+          <van-icon name="bell" />
+        </router-link>
+        <span v-else class="header-right">{{ route.meta.tab ? '深圳公益救援队' : 'SRVF' }}</span>
       </header>
     </div>
     <p v-if="recovering" class="page-status" role="status">正在重新确认身份与页面状态…</p>
