@@ -27,6 +27,7 @@ export type SessionInput = {
   locationRequired: boolean;
 };
 const root = '/api/app/v1/my/managed-activities';
+const reviewStatuses = ['pending', 'approved', 'returned', 'withdrawn', 'cancelled'] as const;
 function detail(value: unknown) {
   const entry = object(value),
     a = object(entry.activity),
@@ -39,7 +40,8 @@ function detail(value: unknown) {
     location: text(a.location),
     startAt: text(a.startAt),
     endAt: text(a.endAt),
-    review: review.status === null ? null : text(review.status),
+    reviewId: review.latestRequestId == null ? null : text(review.latestRequestId),
+    review: review.status === null ? null : enumValue(review.status, reviewStatuses),
     canManage:
       entry.myResponsibility != null &&
       object(entry.myResponsibility).canManageRegistrations === true,
@@ -169,19 +171,27 @@ export function ordinaryActivities(transport: Transport) {
     async registrationForm(id: string) {
       return readForm(await call('GET', at(id) + '/registration-form'));
     },
-    async submit(id: string, operationKey: string) {
+    async submit(id: string, operationKey: string, expectedRegistrationFormVersion: number | null) {
       const review = object(
-        await call('POST', at(id) + '/publish-reviews', { operationKey, confirmation: true }),
+        await call('POST', at(id) + '/publish-reviews', {
+          operationKey,
+          confirmation: true,
+          expectedRegistrationFormVersion,
+        }),
       );
       if (
         review.activityId !== id ||
         review.requestType !== 'initial' ||
-        review.status !== 'pending' ||
+        review.operationKey !== operationKey ||
+        review.expectedRegistrationFormVersion !== expectedRegistrationFormVersion ||
         review.directPublish !== false
       ) {
-        throw fail('contract-mismatch', '未收到本活动的初次待审回执');
+        throw fail('contract-mismatch', '未收到本次初次提审的关联回执');
       }
-      return text(review.id);
+      return {
+        id: text(review.id),
+        status: enumValue(review.status, reviewStatuses),
+      };
     },
     registrations(id: string) {
       return list(at(id) + '/registrations', (v) => {
