@@ -1,6 +1,9 @@
 <script lang="ts">
-// Preserve only expanded activity IDs, never server-side allocations.
-const expandedActivitiesBySession = new WeakMap<object, Set<string>>();
+// The auth epoch survives token refresh, but changes when the login ends.
+const attendanceViews = new WeakMap<
+  ReturnType<typeof useAuth>,
+  { epoch: number; expanded: Set<string> }
+>();
 </script>
 
 <script setup lang="ts">
@@ -91,17 +94,19 @@ const attendanceSessions = computed(() => {
 const singleAttendance = computed(() =>
   attendanceSessions.value.length === 1 ? attendanceSessions.value[0] : undefined,
 );
-const authSession = h5 ? auth.session : undefined;
-const showAttendanceSessions = ref(
-  authSession ? (expandedActivitiesBySession.get(authSession)?.has(id) ?? false) : false,
-);
+// Preserve only expanded activity IDs, never server-side allocations.
+const savedAttendanceView = attendanceViews.get(auth);
+const attendanceView =
+  savedAttendanceView?.epoch === auth.epoch
+    ? savedAttendanceView
+    : { epoch: auth.epoch, expanded: new Set<string>() };
+if (h5) attendanceViews.set(auth, attendanceView);
+const showAttendanceSessions = ref(h5 && attendanceView.expanded.has(id));
 function toggleAttendanceSessions() {
   showAttendanceSessions.value = !showAttendanceSessions.value;
-  if (!authSession) return;
-  const expanded = expandedActivitiesBySession.get(authSession) ?? new Set<string>();
-  if (showAttendanceSessions.value) expanded.add(id);
-  else expanded.delete(id);
-  expandedActivitiesBySession.set(authSession, expanded);
+  if (!h5) return;
+  if (showAttendanceSessions.value) attendanceView.expanded.add(id);
+  else attendanceView.expanded.delete(id);
 }
 const results = ref<HTMLElement>();
 const historical = computed(
