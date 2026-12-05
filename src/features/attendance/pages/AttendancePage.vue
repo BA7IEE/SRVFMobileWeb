@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { Button as VanButton, showConfirmDialog } from 'vant';
 import { getData } from '../../../data';
@@ -14,7 +14,7 @@ import ScannerPanel from '../../../shared/components/ScannerPanel.vue';
 import CredentialPopup from '../../../shared/components/CredentialPopup.vue';
 import { onSessionCleanup, onBackgroundCleanup } from '../../../shared/storage';
 const route = useRoute();
-const mock = __MOCK__;
+const mock = __MOCK__ && !!getData().controls;
 const id = String(route.params.activityId);
 const sessionId = String(route.params.sessionId);
 const { data, loading, error, load } = useResource(async () => {
@@ -51,12 +51,40 @@ let active = true;
 let deviceGeneration = 0;
 let punchInFlight = false;
 const actionName = computed(() => (data.value?.state.next === 'check_out' ? '签退' : '签到'));
-const wait = computed(() =>
-  Boolean(
-    data.value?.state.checkOutAllowedAt &&
-    Date.parse(data.value.state.serverTime) < Date.parse(data.value.state.checkOutAllowedAt),
-  ),
-);
+const waitMs = computed(() => {
+  const state = data.value?.state;
+  return state?.next === 'check_out' && state.checkOutAllowedAt
+    ? Math.max(0, Date.parse(state.checkOutAllowedAt) - Date.parse(state.serverTime))
+    : 0;
+});
+const wait = computed(() => waitMs.value > 0);
+const earliestCheckout = computed(() => {
+  const at = data.value?.state.checkOutAllowedAt;
+  if (!at) return '';
+  return new Intl.DateTimeFormat('zh-CN', {
+    timeZone: 'Asia/Shanghai',
+    month: 'long',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).format(Math.ceil(Date.parse(at) / 1000) * 1000);
+});
+const scanBlocked = computed(() => (!mock && wait.value) || loading.value || !!error.value);
+let autoRefreshedAt: number | undefined;
+watch(data, (snapshot, _previous, onCleanup) => {
+  if (mock || !snapshot?.state.checkOutAllowedAt || !wait.value) return;
+  const deadline = Date.parse(snapshot.state.checkOutAllowedAt);
+  if (deadline === autoRefreshedAt) return;
+  // Only a fresh server response can unlock scanning. Don't keep retrying the same deadline.
+  const timer = window.setTimeout(() => {
+    if (!active || loading.value || error.value) return;
+    autoRefreshedAt = deadline;
+    void load();
+  }, waitMs.value);
+  onCleanup(() => window.clearTimeout(timer));
+});
 onMounted(() => void load());
 const unregister = onSessionCleanup(() => {
   active = false;
@@ -107,7 +135,7 @@ async function requestLocation() {
   )[location.value.state]!;
 }
 async function scan(credential: string) {
-  if (busy.value || !data.value || unknown.value) return;
+  if (!active || busy.value || !data.value || unknown.value || scanBlocked.value) return;
   busy.value = true;
   message.value = '';
   const snapshot = data.value;
@@ -123,7 +151,7 @@ async function scan(credential: string) {
     return;
   }
   if (!active) return;
-  if (generation !== deviceGeneration) {
+  if (generation !== deviceGeneration || data.value !== snapshot || scanBlocked.value) {
     busy.value = false;
     message.value = '页面状态已变化，请重新读取考勤状态后再核对';
     return;
@@ -182,7 +210,7 @@ async function member() {
     if (active && generation === deviceGeneration) memberLoading.value = false;
   }
 }
-const example = __MOCK__
+const example = mock
   ? () => getData().controls!.scanExample(id, sessionId, data.value!.state.next)
   : undefined;
 </script>
@@ -211,10 +239,14 @@ const example = __MOCK__
                     : '尚无现场记录'
             }}
           </p>
-          <p class="next-action">下一步：{{ actionName }}</p>
+          <p v-if="mock || !wait" class="next-action">下一步：{{ actionName }}</p>
           <p v-if="wait" class="notice">
-            最早签退时间
-            {{ beijing(data.state.checkOutAllowedAt!) }}。到时请重新读取，不会自动签退。
+            已签到。最早签退时间（北京时间）：{{ earliestCheckout }}。
+            {{
+              mock
+                ? '到时请重新读取，不会自动签退。'
+                : '到时将重新读取考勤状态；开放后请扫场次签退码。'
+            }}
           </p>
           <van-button plain :disabled="busy" @click="load">重新读取考勤状态</van-button>
           <p class="help">
@@ -239,7 +271,7 @@ const example = __MOCK__
           class="onsite-scanner"
           :simulation="getData().controls?.deviceScenario('camera')"
           :demo-code="example"
-          :disabled="busy || unknown"
+          :disabled="busy || unknown || scanBlocked"
           :label="`扫描场次${actionName}码`"
           @recognized="scan" />
         <p v-if="unknown" class="notice">

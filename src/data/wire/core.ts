@@ -121,6 +121,16 @@ const known: Record<number, { kind: ErrorKind; message: string }> = {
   26011: { kind: 'conflict', message: '保险版本已变化，请刷新核对' },
   20152: { kind: 'conflict', message: '活动分配方式与既有分配批次不一致' },
   21030: { kind: 'conflict', message: '报名记录当前状态不允许此操作' },
+  22086: { kind: 'conflict', message: '签到码和签退码不能混用，请扫描页面所示的场次二维码。' },
+  22089: {
+    kind: 'conflict',
+    message: '当前不在此场次或二维码的打卡有效时间内，请向现场负责人确认。',
+  },
+  22092: { kind: 'conflict', message: '你已签到，不能重复签到。请重新读取考勤状态。' },
+  22094: {
+    kind: 'conflict',
+    message: '签到后未满 30 分钟，暂不能签退。请重新读取考勤状态，确认最早签退时间。',
+  },
   35002: { kind: 'conflict', message: '该活动评价已存在，请刷新后重试' },
   35030: { kind: 'conflict', message: '活动尚未完结，暂不能评价' },
   35031: { kind: 'conflict', message: '活动评价窗口已关闭' },
