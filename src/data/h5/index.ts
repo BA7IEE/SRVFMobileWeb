@@ -194,6 +194,74 @@ export function createH5Ports(
       await wire.changePassword(oldPassword, newPassword);
     },
   };
+  async function wecomJson(path: string, body: Record<string, string>) {
+    return object(
+      envelope(
+        await request(path, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        }),
+      ),
+    );
+  }
+  async function wecomMember(
+    path: string,
+    method: 'GET' | 'POST' | 'PUT',
+    body?: Record<string, string>,
+  ) {
+    return object(
+      envelope(
+        await transport.send({
+          path,
+          method,
+          body,
+          headers: {},
+          accept: 'application/json',
+          retry: method === 'GET' ? 'safe-read' : 'none',
+        }),
+      ),
+    );
+  }
+  ports.wecom = {
+    async authorizeLogin(returnPath) {
+      return text(
+        (await wecomJson('/api/auth/v1/login-wecom/authorize', { returnPath })).authorizeUrl,
+      );
+    },
+    async authorizeBinding() {
+      return text(
+        (await wecomMember('/api/auth/v1/wecom-bind/authorize', 'POST', { returnPath: '/my' }))
+          .authorizeUrl,
+      );
+    },
+    async login(code, state) {
+      return lock(async () => {
+        await rotateMarker('closed');
+        envelope(await cookie('logout'));
+        const data = await wecomJson('/api/auth/v1/h5/login-wecom', { code, state });
+        if (data.bindingRequired === true)
+          throw fail('forbidden', '该企业微信尚未绑定，请用队员账号登录后在「我的」办理绑定');
+        const returnPath = text(data.returnPath);
+        return { session: accept(data.session, await rotateMarker('active')), returnPath };
+      });
+    },
+    async bound() {
+      return (await wecomMember('/api/app/v1/me/wecom', 'GET')).bound === true;
+    },
+    async bind(code, state, password) {
+      const proof = await wecomMember('/api/auth/v1/step-up/password', 'POST', {
+        action: 'WECOM_BIND',
+        password,
+      });
+      const response = await wecomMember('/api/app/v1/me/wecom', 'PUT', {
+        code,
+        state,
+        stepUpToken: text(proof.stepUpToken),
+      });
+      return response.bound === true;
+    },
+  };
   ports.attendance.getMyState = wire.getPunchState;
   ports.attendance.getMemberCredential = async () => URL.createObjectURL(await wire.renderMember());
   ports.attendance.submitPunch = async (intent) => {

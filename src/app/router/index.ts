@@ -1,12 +1,21 @@
 import { createRouter, createWebHashHistory } from 'vue-router';
 import { useAuth } from '../../features/auth/store';
+import { captureWecomReturn } from '../../features/auth/wecom-return';
 import { getData } from '../../data';
 import { safeTarget } from './safe-target';
 import { appError } from '../../shared/errors';
+captureWecomReturn();
+
 export const router = createRouter({
   history: createWebHashHistory(import.meta.env.BASE_URL),
   routes: [
     { path: '/', redirect: '/activities' },
+    {
+      path: '/wecom-return',
+      name: 'wecom-return',
+      component: () => import('../../features/auth/pages/WecomReturnPage.vue'),
+      meta: { title: '企业微信授权', public: true },
+    },
     {
       path: '/login',
       name: 'login',

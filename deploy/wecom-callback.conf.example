@@ -1,0 +1,9 @@
+# Include only in the same HTTPS virtual server that serves /h5/ and /api/.
+# This is the fixed callback path used in the approved WeCom authorize URL.
+location = /auth/wecom/callback {
+    access_log off;
+    add_header Cache-Control "no-store" always;
+    add_header Referrer-Policy "no-referrer" always;
+    # Fragments are not sent with the next HTTP request.
+    return 302 "/h5/#/wecom-return?$args";
+}

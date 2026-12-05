@@ -2,6 +2,7 @@
 import { onMounted, onUnmounted, ref } from 'vue';
 import { Button as VanButton, showConfirmDialog, showDialog } from 'vant';
 import { useAuth } from '../../auth/store';
+import { openWecom } from '../../auth/wecom-return';
 import { router } from '../../../app/router';
 import { getData } from '../../../data';
 import { passwordError } from '../../../shared/validation';
@@ -25,6 +26,22 @@ const nicknameMessage = ref('');
 const nicknameTone = ref<'error' | 'success'>('error');
 const nicknameBusy = ref(false);
 const settings = ref(false);
+const wecom = getData().wecom;
+const wecomBound = ref<boolean>();
+const wecomError = ref('');
+const wecomBusy = ref(false);
+async function startWecomBinding() {
+  if (!wecom || wecomBusy.value) return;
+  wecomError.value = '';
+  wecomBusy.value = true;
+  try {
+    openWecom(await wecom.authorizeBinding(), 'bind');
+  } catch (e) {
+    wecomError.value = appError(e).message;
+  } finally {
+    wecomBusy.value = false;
+  }
+}
 const old = ref('');
 const next = ref('');
 const repeat = ref('');
@@ -49,6 +66,16 @@ const unregisterSession = onSessionCleanup(() => {
   clearCode();
 });
 onMounted(() => {
+  if (wecom) {
+    void wecom.bound().then(
+      (bound) => {
+        wecomBound.value = bound;
+      },
+      () => {
+        wecomError.value = '暂时无法读取企业微信绑定状态';
+      },
+    );
+  }
   if (!home) return;
   void home
     .getProfile()
@@ -271,6 +298,14 @@ async function memberCode() {
       </div>
     </section>
     <p v-if="codeError" role="alert" class="error">{{ codeError }}，请重新点击本人成员码重试。</p>
+    <section v-if="settings && wecom" class="panel">
+      <h2>企业微信</h2>
+      <p v-if="wecomBound">已绑定，可使用该企业微信登录。</p>
+      <van-button v-else-if="wecomBound === false" :loading="wecomBusy" @click="startWecomBinding">
+        绑定企业微信
+      </van-button>
+      <p v-if="wecomError" class="error" role="alert">{{ wecomError }}</p>
+    </section>
     <form v-if="settings" class="panel" @submit.prevent="change">
       <h2>修改密码{{ mock ? '（仅模拟）' : '' }}</h2>
       <p class="help">请勿填写真实密码。</p>

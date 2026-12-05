@@ -21,9 +21,11 @@ const showBack = computed(() => {
   if (route.name === 'system') return hasInAppHistory(router.options.history.state.back);
   return true;
 });
-const viewKey = computed(() =>
-  route.name === 'login' ? 'login' : `${auth.epoch}:${auth.revision}:${route.fullPath}`,
-);
+const viewKey = computed(() => {
+  // These pages own the auth transition. Keep them mounted until their redirect completes.
+  if (route.name === 'login' || route.name === 'wecom-return') return route.name;
+  return `${auth.epoch}:${auth.revision}:${route.fullPath}`;
+});
 watch(
   () => auth.state,
   (state) => {

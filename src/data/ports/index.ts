@@ -2,6 +2,13 @@ import type * as M from '../models';
 import type { OrdinaryActivityPort } from '../wire/ordinary-activity';
 export type Ports = {
   ordinaryActivities?: OrdinaryActivityPort;
+  wecom?: {
+    authorizeLogin(returnPath: string): Promise<string>;
+    authorizeBinding(): Promise<string>;
+    login(code: string, state: string): Promise<{ session: M.Session; returnPath: string }>;
+    bound(): Promise<boolean>;
+    bind(code: string, state: string, password: string): Promise<boolean>;
+  };
   auth: {
     restoreSession(): Promise<M.Session | null>;
     login(account: string, password: string): Promise<M.Session>;
