@@ -156,16 +156,18 @@ onMounted(() => void load());
             :aria-expanded="expanded?.id === item.id"
             @click="toggleResults(item)"
           >
-            {{ expanded?.id === item.id ? '收起场次结果' : '查看场次结果' }}
+            {{ expanded?.id === item.id ? '收起场次结果' : '展开场次结果' }}
           </button>
           <router-link
             v-if="progress.key !== 'ended'"
-            class="text-button"
+            class="text-button activity-destination"
             :to="{ name: 'activity', params: { activityId: item.activityId } }"
           >
-            {{ item.serverStatus === 'pass' ? '查看场次与考勤' : '查看活动' }}
+            活动详情 ›
           </router-link>
-          <router-link v-else to="/my/participation" class="text-button">查看参与记录</router-link>
+          <router-link v-else to="/my/participation" class="text-button activity-destination"
+            >查看参与记录 ›</router-link
+          >
           <activity-feedback-panel
             v-if="item.activityStatusCode === 'completed'"
             :activity-id="item.activityId"
@@ -255,5 +257,9 @@ onMounted(() => void load());
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--srvf-space-sm);
+}
+.activity-destination {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 </style>

@@ -19,6 +19,7 @@ vi.mock('../../src/data', () => ({
       }),
       getMyParticipationContext: async () => ({
         status: 'submitted',
+        sessions: [],
         canCancel: true,
         canEdit: true,
       }),

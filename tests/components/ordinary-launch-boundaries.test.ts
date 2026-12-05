@@ -192,7 +192,7 @@ describe('我的活动逐场读回', () => {
     await flushPromises();
     expect(t.requests.map((r) => r.path)).toEqual(['/api/app/v1/my/activities?page=1&pageSize=20']);
     expect(wrapper.findAll('.result-session')).toHaveLength(0);
-    await findButton('查看场次结果')!.trigger('click');
+    await findButton('展开场次结果')!.trigger('click');
     await flushPromises();
     expect(wrapper.findAll('.result-session').map((row) => row.text())).toEqual([
       '合成场次 morning已录取',

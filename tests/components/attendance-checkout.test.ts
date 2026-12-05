@@ -51,7 +51,7 @@ afterEach(() => {
 });
 
 async function openAttendance() {
-  wrapper = mount(AttendancePage);
+  wrapper = mount(AttendancePage, { global: { stubs: { RouterLink: true } } });
   await flushPromises();
   return wrapper;
 }
@@ -103,6 +103,7 @@ describe('本人签退门禁', () => {
     getMyState.mockResolvedValueOnce({
       ...ready,
       present: false,
+      hasHistory: null,
       next: 'check_in',
       checkOutAllowedAt: null,
     });
@@ -113,6 +114,25 @@ describe('本人签退门禁', () => {
       expect.objectContaining({ action: 'check_out', credential: 'checkout-qr' }),
     );
     expect(page.text()).toContain('签退已记录');
+    expect(page.get('router-link-stub').attributes('to')).toBe('/my/participation');
+  });
+
+  it('不从不在场推断历史；服务端确认有本场历史后才显示参与记录入口', async () => {
+    const offsite: PunchState = {
+      ...ready,
+      present: false,
+      hasHistory: null,
+      next: 'check_in',
+      checkOutAllowedAt: null,
+    };
+    getMyState.mockResolvedValueOnce(offsite);
+    const page = await openAttendance();
+    expect(page.find('router-link-stub').exists()).toBe(false);
+
+    getMyState.mockResolvedValueOnce({ ...offsite, hasHistory: true });
+    await readAgain(page);
+    await flushPromises();
+    expect(page.get('router-link-stub').attributes('to')).toBe('/my/participation');
   });
 
   it('到点仍未获允许时不轮询，手动重读可恢复扫码', async () => {

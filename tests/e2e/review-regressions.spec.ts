@@ -6,10 +6,10 @@ test('R2 启动身份读取首次失败，点击重新确认身份后恢复业�
   await scenario(page, 'AUTH-RESTORE-ONCE');
   await page.reload();
   await expect(page.getByRole('heading', { name: '暂时无法确认身份' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: '一起行动', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '活动日程', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: '重新确认身份', exact: true }).click();
   await expect(page).toHaveURL(/#\/activities$/);
-  await expect(page.getByRole('heading', { name: '一起行动', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '活动日程', exact: true })).toBeVisible();
   await expect(page.getByText('周末应急救护公益培训', { exact: true })).toBeVisible();
 });
 
