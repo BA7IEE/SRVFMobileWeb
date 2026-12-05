@@ -1,5 +1,6 @@
 import { array, bool, enumValue, envelope, integer, object, page, pathId, text } from './core';
 import type { Transport, WireRequest } from './core';
+import { readForm } from './reads';
 import { fail } from '../../shared/errors';
 
 export type DraftInput = {
@@ -26,6 +27,7 @@ export type SessionInput = {
   locationRequired: boolean;
 };
 const root = '/api/app/v1/my/managed-activities';
+const reviewStatuses = ['pending', 'approved', 'returned', 'withdrawn', 'cancelled'] as const;
 function detail(value: unknown) {
   const entry = object(value),
     a = object(entry.activity),
@@ -38,7 +40,8 @@ function detail(value: unknown) {
     location: text(a.location),
     startAt: text(a.startAt),
     endAt: text(a.endAt),
-    review: review.status === null ? null : text(review.status),
+    reviewId: review.latestRequestId == null ? null : text(review.latestRequestId),
+    review: review.status === null ? null : enumValue(review.status, reviewStatuses),
     canManage:
       entry.myResponsibility != null &&
       object(entry.myResponsibility).canManageRegistrations === true,
@@ -165,10 +168,30 @@ export function ordinaryActivities(transport: Transport) {
       );
       return text(s.positionId);
     },
-    async submit(id: string) {
-      const d = detail(await call('POST', at(id) + '/direct-publish', {}));
-      if (d.id !== id || d.review !== 'pending') throw fail('contract-mismatch', '未收到待审回执');
-      return d;
+    async registrationForm(id: string) {
+      return readForm(await call('GET', at(id) + '/registration-form'));
+    },
+    async submit(id: string, operationKey: string, expectedRegistrationFormVersion: number | null) {
+      const review = object(
+        await call('POST', at(id) + '/publish-reviews', {
+          operationKey,
+          confirmation: true,
+          expectedRegistrationFormVersion,
+        }),
+      );
+      if (
+        review.activityId !== id ||
+        review.requestType !== 'initial' ||
+        review.operationKey !== operationKey ||
+        review.expectedRegistrationFormVersion !== expectedRegistrationFormVersion ||
+        review.directPublish !== false
+      ) {
+        throw fail('contract-mismatch', '未收到本次初次提审的关联回执');
+      }
+      return {
+        id: text(review.id),
+        status: enumValue(review.status, reviewStatuses),
+      };
     },
     registrations(id: string) {
       return list(at(id) + '/registrations', (v) => {
