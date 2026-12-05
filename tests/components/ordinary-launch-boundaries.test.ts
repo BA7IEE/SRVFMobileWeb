@@ -168,6 +168,18 @@ describe('我的活动逐场读回', () => {
           myRegistrationStatusCode: 'pending',
           myRegisteredAt: start,
         },
+        {
+          activityId: 'second-activity',
+          title: '另一项活动',
+          activityTypeCode: fixture.data.activityTypeCode,
+          statusCode: 'published',
+          startAt: end,
+          endAt: new Date(Date.parse(end) + 60000).toISOString(),
+          location: '集合点',
+          myRegistrationId: 'second-registration',
+          myRegistrationStatusCode: 'pass',
+          myRegisteredAt: start,
+        },
       ]),
       ok({
         ...ownRow,
@@ -187,6 +199,12 @@ describe('我的活动逐场读回', () => {
         ],
       }),
       ok({ ...fixture.data, startAt: start, endAt: end, sessions: [session] }),
+      ok({
+        ...ownRow,
+        id: 'second-registration',
+        activityId: 'second-activity',
+        statusCode: 'pass',
+      }),
     ]);
     connectMember(
       ports,
@@ -212,6 +230,12 @@ describe('我的活动逐场读回', () => {
     expect(wrapper.text()).not.toContain('场次资料读取失败');
     expect(wrapper.text()).toContain('场次名称未提供');
     expect(wrapper.text()).not.toContain('unresolved-private-key');
+    await findButton(minutes === 10 ? '收起场次结果' : '展开场次结果')!.trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('报名已通过');
+    expect(wrapper.text()).not.toContain('待审核');
+    expect(wrapper.findAll('.result-session')).toHaveLength(0);
+    expect(t.requests).toHaveLength(minutes === 10 ? 5 : 6);
   });
   it('按需查询结束活动的本人报名，只显示返回的场次及其三态', async () => {
     const [morning, afternoon, evening, other] = ['morning', 'afternoon', 'evening', 'other'].map(

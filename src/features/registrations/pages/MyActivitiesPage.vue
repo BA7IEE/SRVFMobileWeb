@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { getData } from '../../../data';
 import type { RegistrationResult as ActivityRegistration } from '../../../data/models';
 import { useResource } from '../../../shared/composables/resource';
@@ -68,6 +68,12 @@ const {
     }
   }
   return { registrationId: row.id, detail };
+});
+watch(sessionDetails, (result) => {
+  if (!result || !data.value) return;
+  data.value = data.value.map((row) =>
+    row.id === result.registrationId ? { ...row, serverStatus: result.detail.serverStatus } : row,
+  );
 });
 function toggleResults(row: ActivityRegistration) {
   clearResults();
