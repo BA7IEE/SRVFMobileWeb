@@ -23,6 +23,7 @@ const registration = {
   registeredAt: at,
   cancelledAt: null,
 };
+const ownDetailPath = '/api/app/v1/my/registrations/registration-one';
 const page = (items: unknown[], total = items.length) => ({
   items,
   total,
@@ -71,6 +72,168 @@ describe('H5 已有契约的队员表面', () => {
     expiresAt: at,
   };
 
+  it('活动上下文仅使用对应本人报名详情的正式结果', async () => {
+    const sessionResults = [
+      { sessionId: 'session-morning', statusCode: 'allocated' },
+      { sessionId: 'session-afternoon', statusCode: 'waitlisted' },
+      { sessionId: 'session-evening', statusCode: 'unallocated' },
+    ];
+    fetchFixture
+      .mockResolvedValueOnce(reply(page([{ ...registration, statusCode: 'pass', sessionResults }])))
+      .mockResolvedValueOnce(reply({ ...registration, sessionResults }));
+    await expect(
+      ports.activities.getMyParticipationContext(registration.activityId),
+    ).resolves.toMatchObject({
+      id: registration.id,
+      serverStatus: 'pending',
+      sessions: [],
+      sessionResults,
+    });
+    expect(calls()).toEqual([
+      ['GET', '/api/app/v1/my/registrations?page=1&pageSize=20', undefined],
+      ['GET', ownDetailPath, undefined],
+    ]);
+  });
+
+  it('本人精确读回保留空数组，不接收活动不一致的结果', async () => {
+    fetchFixture
+      .mockResolvedValueOnce(reply({ ...registration, sessionResults: [] }))
+      .mockResolvedValueOnce(
+        reply({ ...registration, activityId: 'another-activity', sessionResults: [] }),
+      );
+    await expect(
+      ports.registrations.getSessionResults!(registration.id, registration.activityId),
+    ).resolves.toEqual([]);
+    await expect(
+      ports.registrations.getSessionResults!(registration.id, registration.activityId),
+    ).rejects.toHaveProperty('kind', 'contract-mismatch');
+  });
+
+  it('普通无附件报名直接提交，不申请附件会话', async () => {
+    fetchFixture
+      .mockResolvedValueOnce(
+        reply(
+          {
+            registrationId: registration.id,
+            registrationRevisionId: 'revision-one',
+            revision: 1,
+            submittedAt: at,
+          },
+          201,
+        ),
+      )
+      .mockResolvedValueOnce(reply(page([registration])))
+      .mockResolvedValueOnce(reply(registration));
+    const preferences = [{ sessionId: 'session-morning', positionIds: [] }];
+    await expect(
+      ports.registrations.submit({
+        activityId: registration.activityId,
+        formVersion: null,
+        key: 'register-fixture-1',
+        answers: {},
+        preferences,
+      }),
+    ).resolves.toMatchObject({ id: registration.id, sessions: [] });
+    expect(calls()).toEqual([
+      [
+        'POST',
+        '/api/app/v1/activities/activity-one/registrations',
+        { operationKey: 'register-fixture-1', formVersion: null, answers: [], preferences },
+      ],
+      ['GET', '/api/app/v1/my/registrations?page=1&pageSize=20', undefined],
+      ['GET', ownDetailPath, undefined],
+    ]);
+  });
+
+  it.each(['upload-lost', 'expired-before-upload', 'rejected-at-submit'])(
+    '附件失败 (%s) 不确认报名，重新提交使用新会话且保留原答案和志愿',
+    async (failure) => {
+      const session = (id: string, expiresAt = at) =>
+        reply({ id, expiresAt, token: 'synthetic-upload-token', formVersion: 2 }, 201);
+      const uploaded = () =>
+        reply({
+          attachmentId: 'attachment-one',
+          originalName: 'proof.pdf',
+          mime: 'application/pdf',
+          size: 3,
+          createdAt: at,
+        });
+      const file = new File(['pdf'], 'proof.pdf', { type: 'application/pdf' });
+      const intent = {
+        activityId: registration.activityId,
+        formVersion: 2,
+        key: 'register-fixture-1',
+        answers: { note: '保留的答案', 'qa-proof': file, optional: undefined },
+        preferences: [{ sessionId: 'session-morning', positionIds: ['position-aid'] }],
+      };
+      fetchFixture.mockResolvedValueOnce(
+        session('upload-first', failure === 'expired-before-upload' ? '2000-01-01T00:00:00Z' : at),
+      );
+      if (failure === 'upload-lost') fetchFixture.mockRejectedValueOnce(new Error('offline'));
+      if (failure === 'rejected-at-submit') {
+        fetchFixture
+          .mockResolvedValueOnce(uploaded())
+          .mockResolvedValueOnce(reply(null, 404, 13001));
+      }
+      await expect(ports.registrations.submit(intent)).rejects.toMatchObject({
+        kind: 'business-rejected',
+        message: expect.stringContaining('请重新上传并提交'),
+      });
+      const activityPath = '/api/app/v1/activities/activity-one';
+      const sessionPath = activityPath + '/registration-upload-sessions';
+      const registrationPath = activityPath + '/registrations';
+      const paths = () => fetchFixture.mock.calls.map(([url]) => url.pathname);
+      expect(paths()).toEqual([
+        sessionPath,
+        ...(failure === 'expired-before-upload' ? [] : [sessionPath + '/upload-first/files']),
+        ...(failure === 'rejected-at-submit' ? [registrationPath] : []),
+      ]);
+      fetchFixture.mockClear();
+      fetchFixture
+        .mockResolvedValueOnce(session('upload-fresh'))
+        .mockResolvedValueOnce(uploaded())
+        .mockResolvedValueOnce(
+          reply(
+            {
+              registrationId: registration.id,
+              registrationRevisionId: 'revision-one',
+              revision: 1,
+              submittedAt: at,
+            },
+            201,
+          ),
+        )
+        .mockResolvedValueOnce(reply(page([registration])))
+        .mockResolvedValueOnce(reply(registration));
+      expect(await ports.registrations.submit(intent)).toMatchObject({
+        id: registration.id,
+        sessions: [],
+      });
+      expect(paths()).toEqual([
+        sessionPath,
+        sessionPath + '/upload-fresh/files',
+        registrationPath,
+        '/api/app/v1/my/registrations',
+        ownDetailPath,
+      ]);
+      const upload = fetchFixture.mock.calls[1]![1];
+      expect(new Headers(upload.headers).has('Content-Type')).toBe(false);
+      expect(upload.body).toBeInstanceOf(FormData);
+      const multipart = upload.body as FormData;
+      expect(multipart.get('token')).toBe('synthetic-upload-token');
+      expect(multipart.get('file')).toBe(file);
+      expect(JSON.parse(String(fetchFixture.mock.calls[2]![1].body))).toEqual({
+        operationKey: intent.key,
+        formVersion: intent.formVersion,
+        preferences: intent.preferences,
+        answers: [
+          { fieldCode: 'note', value: '保留的答案' },
+          { fieldCode: 'qa-proof', uploadSessionId: 'upload-fresh' },
+        ],
+      });
+    },
+  );
+
   it('本人活动级邀请使用接受邀请端点，提交后读取同一份报名回执', async () => {
     fetchFixture.mockResolvedValueOnce(
       reply({
@@ -97,7 +260,8 @@ describe('H5 已有契约的队员表面', () => {
           201,
         ),
       )
-      .mockResolvedValueOnce(reply(page([registration])));
+      .mockResolvedValueOnce(reply(page([registration])))
+      .mockResolvedValueOnce(reply(registration));
     const preferences = [{ sessionId: 'session-morning', positionIds: ['position-aid'] }];
     const result = await ports.registrations.submit({
       activityId: detail.id,
@@ -116,6 +280,7 @@ describe('H5 已有契约的队员表面', () => {
         { operationKey: 'accept-invitation-1', formVersion: null, answers: [], preferences },
       ],
       ['GET', '/api/app/v1/my/registrations?page=1&pageSize=20', undefined],
+      ['GET', ownDetailPath, undefined],
     ]);
   });
 

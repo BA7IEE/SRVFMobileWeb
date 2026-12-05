@@ -19,7 +19,7 @@ import {
   type Transport,
   type WireRequest,
 } from './core';
-import { ActivityNotFoundError, fail } from '../../shared/errors';
+import { ActivityNotFoundError, fail, RegistrationUploadError } from '../../shared/errors';
 import { fileError, insuranceErrors, safeField, validDate } from '../../shared/validation';
 import type { InsuranceInput, PunchIntent, SelfInsurance } from '../models';
 import { createKnownReads, ledgerTotals } from './reads';
@@ -323,14 +323,26 @@ export function createWire(
     },
     async register(id: string, input: RegistrationCommand, invitationId?: string) {
       return registrationReceipt(
-        await json({
-          method: 'POST',
-          path: invitationId
-            ? '/api/app/v1/my/activity-invitations/' + pathId(invitationId) + '/accept'
-            : base(id) + '/registrations',
-          body: registrationBody(input),
-          retry: 'operation-key',
-        }),
+        await json(
+          {
+            method: 'POST',
+            path: invitationId
+              ? '/api/app/v1/my/activity-invitations/' + pathId(invitationId) + '/accept'
+              : base(id) + '/registrations',
+            body: registrationBody(input),
+            retry: 'operation-key',
+          },
+          (response) => {
+            if (
+              input.answers.some((answer) => answer.uploadSessionId !== undefined) &&
+              response.contentType.toLowerCase().startsWith('application/json') &&
+              object(response.body).code === 13001
+            ) {
+              throw new RegistrationUploadError('附件会话已过期或不可用，请重新上传并提交。');
+            }
+            return envelope(response);
+          },
+        ),
       );
     },
     async getPunchState(a: string, s: string) {

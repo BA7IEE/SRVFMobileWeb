@@ -10,6 +10,7 @@ const props = defineProps<{
   errorId?: string;
 }>();
 const emit = defineEmits<{ 'update:modelValue': [File | undefined] }>();
+const h5 = __H5__;
 const error = ref('');
 const preview = ref<string>();
 const fileInput = ref<HTMLInputElement>();
@@ -62,14 +63,16 @@ onUnmounted(() => {
       {{ modelValue ? '重新选择本地文件' : '选择本地文件' }}
     </button>
     <p :id="id + '-help'" class="help">
-      仅本地选择，尚未上传；JPEG、PNG、WebP、PDF，最多 10 MiB。请勿使用真实资料。
+      仅本地选择，尚未上传；JPEG、PNG、WebP、PDF，最多 10 MiB。{{
+        h5 ? '确认提交报名时上传。' : '请勿使用真实资料。'
+      }}
     </p>
     <p v-if="error" role="alert" class="error">{{ error }}</p>
     <template v-if="modelValue"
       ><p class="long-text">
         {{ modelValue.name }} · {{ (modelValue.size / 1024).toFixed(1) }} KiB
       </p>
-      <img v-if="preview" :src="preview" alt="本地演示附件预览" class="preview-image" /><button
+      <img v-if="preview" :src="preview" alt="本地附件预览" class="preview-image" /><button
         type="button"
         class="text-button danger-button"
         @click="emit('update:modelValue', undefined)"

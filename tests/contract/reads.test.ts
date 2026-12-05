@@ -68,10 +68,24 @@ describe('固定读取与命令补充切片', () => {
     ]);
     const w = createWire(t, () => 'SYNTHETIC');
     expect((await w.listOwnRegistrations()).items[0]).not.toHaveProperty('sessions');
-    await w.getOwnRegistration('registration-test');
+    expect((await w.getOwnRegistration('registration-test')).sessionResults).toBeUndefined();
     await w.cancelOwnRegistration('registration-test', '合成取消');
     expect(t.requests[2]!.body).toEqual({ cancelReason: '合成取消' });
     expect(t.requests[2]!.retry).toBe('none');
+  });
+  it.each(
+    [
+      [{ sessionId: 'morning', statusCode: 'pass' }],
+      [
+        { sessionId: 'morning', statusCode: 'allocated' },
+        { sessionId: 'morning', statusCode: 'waitlisted' },
+      ],
+      null,
+    ].map((sessionResults) => [sessionResults] as const),
+  )('拒绝未知状态、重复场次或非数组投影 (%j)', async (sessionResults) => {
+    const t = new FakeTransport([ok({ ...row, sessionResults })]);
+    const w = createWire(t, () => 'SYNTHETIC');
+    await expect(w.getOwnRegistration(row.id)).rejects.toHaveProperty('kind', 'contract-mismatch');
   });
   it('活动详情的表单八类型安全解析，未知题不默默丢弃', () => {
     const field = {
@@ -90,6 +104,10 @@ describe('固定读取与命令补充切片', () => {
     expect(() =>
       readForm({ version: 1, fields: [{ ...field, typeCode: 'new_question' }] }),
     ).toThrow();
+    expect(
+      readForm({ version: 1, fields: [{ ...field, fieldCode: 'qa-proof', typeCode: 'file' }] })
+        ?.fields[0],
+    ).toMatchObject({ fieldCode: 'qa-proof', typeCode: 'file', required: true });
     expect(readForm(null)).toBeNull();
   });
   it('活动目录/详情/报名回执只映射已有字段', async () => {

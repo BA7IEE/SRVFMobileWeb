@@ -31,6 +31,30 @@ function activityProgress(row: ActivityRegistration, now: number) {
   return { key: 'upcoming', label: row.schedule ? '待开始' : '时间待确认' } as const;
 }
 const { data, loading, error, load } = useResource(() => getData().registrations.getMyActivities());
+const getSessionResults = getData().registrations.getSessionResults;
+const expanded = ref<ActivityRegistration>();
+const {
+  data: sessionDetails,
+  loading: resultsLoading,
+  error: resultsError,
+  load: loadResults,
+  cancel: clearResults,
+} = useResource(async () => {
+  const row = expanded.value;
+  if (!row || !getSessionResults) return;
+  const sessionResults = await getSessionResults(row.id, row.activityId);
+  const activity = sessionResults?.length
+    ? await getData()
+        .activities.getDetail(row.activityId)
+        .catch(() => undefined)
+    : undefined;
+  return { registrationId: row.id, sessionResults, activitySessions: activity?.sessions };
+});
+function toggleResults(row: ActivityRegistration) {
+  clearResults();
+  expanded.value = expanded.value?.id === row.id ? undefined : row;
+  if (expanded.value) void loadResults();
+}
 const shown = computed(() => {
   const query = keyword.value.trim().toLocaleLowerCase();
   const now = Date.parse(getData().controls?.now() ?? new Date().toISOString());
@@ -105,8 +129,35 @@ onMounted(() => void load());
             <dd>{{ item.schedule.location }}</dd>
           </div>
         </dl>
-        <registration-result :result="item" :links="progress.key !== 'ended'" compact />
+        <registration-result
+          :result="
+            sessionDetails?.registrationId === item.id
+              ? { ...item, sessionResults: sessionDetails.sessionResults }
+              : item
+          "
+          :activity-sessions="
+            sessionDetails?.registrationId === item.id ? sessionDetails.activitySessions : undefined
+          "
+          :show-empty="sessionDetails?.registrationId === item.id && !resultsError"
+          :links="progress.key !== 'ended'"
+          compact
+        />
+        <page-state
+          v-if="expanded?.id === item.id"
+          :loading="resultsLoading"
+          :error="resultsError"
+          @retry="loadResults"
+        />
         <div class="activity-actions">
+          <button
+            v-if="getSessionResults"
+            type="button"
+            class="text-button"
+            :aria-expanded="expanded?.id === item.id"
+            @click="toggleResults(item)"
+          >
+            {{ expanded?.id === item.id ? '收起场次结果' : '查看场次结果' }}
+          </button>
           <router-link
             v-if="progress.key !== 'ended'"
             class="text-button"
