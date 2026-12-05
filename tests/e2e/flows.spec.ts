@@ -76,6 +76,7 @@ test('05 签到 → 重复扫 → 最短时段 → 推时钟 → 签退', async 
   await login(page, 'demo_a', '/activities/act-open/register');
   await registerSimple(page);
   await page.getByRole('link', { name: '进入本场次考勤' }).click();
+  await expect(page.getByRole('link', { name: '查看参与记录' })).toHaveCount(0);
   await page.getByRole('button', { name: '使用预置演示码' }).click();
   await confirm(page);
   await expect(page.getByRole('heading', { name: '签到已记录（演示）' })).toBeVisible();
@@ -88,9 +89,14 @@ test('05 签到 → 重复扫 → 最短时段 → 推时钟 → 签退', async 
   await page.getByRole('button', { name: '使用预置演示码' }).click();
   await confirm(page);
   await expect(page.getByRole('heading', { name: '签退已记录（演示）' })).toBeVisible();
-  await expect(page.getByText('已有历史现场服务段，不代表从未签到')).toBeVisible();
-  await page.goto('/#/my/participation');
-  await expect(page.getByText('待认定', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('本场有考勤记录，正式时长以参与记录为准。')).toBeVisible();
+  await page.getByRole('link', { name: '查看参与记录' }).click();
+  await expect(page).toHaveURL(/#\/my\/participation$/);
+  const record = page.locator('section.panel').filter({
+    has: page.getByRole('heading', { name: '周末应急救护公益培训', exact: true }),
+  });
+  await expect(record.getByText('上午场', { exact: true })).toBeVisible();
+  await expect(record.getByText('待认定', { exact: true })).toBeVisible();
 });
 test('06 职责隔离、跨活动拒绝、撤权后清空名单', async ({ page }) => {
   await login(page, 'demo_reg', '/managed/activities');

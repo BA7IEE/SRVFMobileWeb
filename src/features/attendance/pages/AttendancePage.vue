@@ -51,6 +51,12 @@ let active = true;
 let deviceGeneration = 0;
 let punchInFlight = false;
 const actionName = computed(() => (data.value?.state.next === 'check_out' ? '签退' : '签到'));
+const hasPastAttendance = computed(() => {
+  const state = data.value?.state;
+  return (
+    state && !state.present && (state.hasHistory === true || receipt.value?.action === 'check_out')
+  );
+});
 const waitMs = computed(() => {
   const state = data.value?.state;
   return state?.next === 'check_out' && state.checkOutAllowedAt
@@ -262,6 +268,10 @@ const example = mock
           </h2>
           <p>{{ receipt.message }}</p>
           <p class="muted">{{ beijing(receipt.at) }}</p>
+        </div>
+        <div v-if="hasPastAttendance" class="panel attendance-status">
+          <p>本场有考勤记录，正式时长以参与记录为准。</p>
+          <router-link to="/my/participation">查看参与记录</router-link>
         </div>
         <div class="attendance-secondary">
           <button class="text-button" :disabled="busy" @click="load">重新读取考勤状态</button>
