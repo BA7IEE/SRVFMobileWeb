@@ -192,7 +192,7 @@ describe('扫码视频生命周期', () => {
     await wrapper.findAll('button')[0]!.trigger('click');
     await flushPromises();
     expect(trackStop).toHaveBeenCalledTimes(1);
-    expect(wrapper.get('[role="alert"]').text()).toContain('暂时无法读取，请重试');
+    expect(wrapper.get('[role="alert"]').text()).toContain('相机暂时不可用，请重试');
     expect(wrapper.text()).not.toContain('停止并关闭相机');
     wrapper.unmount();
   });

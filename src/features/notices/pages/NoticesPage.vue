@@ -31,7 +31,7 @@ function isRead(notice: NoticeSummary) {
 async function load(more = false) {
   const home = getData().memberHome;
   if (!home) {
-    error.value = fail('not-configured', '当前客户端未接通通知服务');
+    error.value = fail('not-configured', '暂时无法读取通知，请稍后重试。');
     return;
   }
   loading.value = true;
@@ -55,7 +55,7 @@ async function open(id: string) {
   detailError.value = '';
   detailLoading.value = Boolean(home);
   if (!home) {
-    detailError.value = '当前客户端未接通通知服务';
+    detailError.value = '暂时无法读取通知，请稍后重试。';
     return;
   }
   try {
@@ -109,7 +109,6 @@ watch(
   <div class="page">
     <div class="page-intro">
       <h1>通知</h1>
-      <p class="muted">打开通知不会自动标成已读。微信订阅需要官方模板编号，这里不能代为订阅。</p>
     </div>
     <router-link v-if="noticeId" to="/my/notices">返回通知列表</router-link>
     <page-state
