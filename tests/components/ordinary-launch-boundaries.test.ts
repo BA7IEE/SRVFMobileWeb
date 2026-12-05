@@ -197,11 +197,11 @@ describe('我的活动逐场读回', () => {
       },
     });
     await flushPromises();
-    expect(wrapper.get('.next-duty h2').text()).toBe(title);
+    expect(wrapper.get('.next-duty .duty-title').text()).toBe(title);
     for (const action of ['展开场次结果', '收起场次结果']) {
       await findButton(action)!.trigger('click');
       await flushPromises();
-      if (hasOther) expect(wrapper.get('.next-duty h2').text()).toBe('另一项活动');
+      if (hasOther) expect(wrapper.get('.next-duty .duty-title').text()).toBe('另一项活动');
       else expect(wrapper.find('.next-duty').exists()).toBe(false);
       expect(t.requests).toHaveLength(2);
     }

@@ -212,13 +212,14 @@ onMounted(() => void load());
           >至 {{ beijing(spotlight.item.schedule.endAt) }}</span
         >
       </div>
-      <h2>{{ spotlight.item.title }}</h2>
+      <p id="next-duty-title" class="duty-title">{{ spotlight.item.title }}</p>
       <p v-if="spotlight.item.schedule?.location" class="duty-location">
         <van-icon name="location-o" /> {{ spotlight.item.schedule.location }}
       </p>
       <router-link
         :to="{ name: 'activity', params: { activityId: spotlight.item.activityId } }"
         class="duty-action"
+        aria-describedby="next-duty-title"
       >
         {{ spotlight.item.serverStatus === 'pass' ? '查看场次与考勤' : '查看报名与场次' }}
         <van-icon name="arrow" aria-hidden="true" />
@@ -442,9 +443,10 @@ onMounted(() => void load());
   line-height: 1.1;
   letter-spacing: -0.04em;
 }
-.next-duty h2 {
+.duty-title {
   color: inherit;
   font-size: 21px;
+  font-weight: 750;
   line-height: 1.28;
   overflow-wrap: anywhere;
 }

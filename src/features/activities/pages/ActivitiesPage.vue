@@ -271,8 +271,8 @@ function dateParts(value: string) {
   box-shadow: none;
 }
 .discovery-filters {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
 }
 .discovery-filters select,
@@ -283,13 +283,19 @@ function dateParts(value: string) {
   border: 1px solid var(--srvf-border-default);
   border-radius: 6px;
   color: var(--srvf-navy-deep);
-  background: var(--srvf-bg-surface);
+  background-color: var(--srvf-bg-surface);
   font-size: 14px;
+}
+.discovery-filters select {
+  width: 100%;
+  min-width: 0;
 }
 .available-filter {
   padding: 0 10px;
 }
 .available-filter.selected {
+  grid-column: 1 / -1;
+  justify-self: start;
   background: var(--srvf-navy-deep);
   color: var(--srvf-text-on-inverse);
 }
