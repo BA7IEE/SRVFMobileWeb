@@ -1,3 +1,8 @@
+<script lang="ts">
+// Preserve only expanded activity IDs, never server-side allocations.
+const expandedActivitiesBySession = new WeakMap<object, Set<string>>();
+</script>
+
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
@@ -86,7 +91,18 @@ const attendanceSessions = computed(() => {
 const singleAttendance = computed(() =>
   attendanceSessions.value.length === 1 ? attendanceSessions.value[0] : undefined,
 );
-const showAttendanceSessions = ref(false);
+const authSession = h5 ? auth.session : undefined;
+const showAttendanceSessions = ref(
+  authSession ? (expandedActivitiesBySession.get(authSession)?.has(id) ?? false) : false,
+);
+function toggleAttendanceSessions() {
+  showAttendanceSessions.value = !showAttendanceSessions.value;
+  if (!authSession) return;
+  const expanded = expandedActivitiesBySession.get(authSession) ?? new Set<string>();
+  if (showAttendanceSessions.value) expanded.add(id);
+  else expanded.delete(id);
+  expandedActivitiesBySession.set(authSession, expanded);
+}
 const results = ref<HTMLElement>();
 const historical = computed(
   () =>
@@ -222,7 +238,7 @@ function share() {
                 type="primary"
                 aria-controls="attendance-sessions"
                 :aria-expanded="showAttendanceSessions"
-                @click="showAttendanceSessions = !showAttendanceSessions"
+                @click="toggleAttendanceSessions"
                 >{{ showAttendanceSessions ? '收起考勤场次' : '选择考勤场次' }}</van-button
               >
               <ul
