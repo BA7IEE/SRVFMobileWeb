@@ -9,6 +9,7 @@ import PageState from '../../../shared/components/PageState.vue';
 import InsuranceRequirementCard from '../../../shared/components/InsuranceRequirementCard.vue';
 import RegistrationResult from '../../../shared/components/RegistrationResult.vue';
 import StatusBadge from '../../../shared/components/StatusBadge.vue';
+import { activityTypeLabel } from '../activity-types';
 import { beijing } from '../../../shared/time';
 import { appError } from '../../../shared/errors';
 import { registrationWindowMessage } from '../../../shared/registration-window';
@@ -59,6 +60,48 @@ const displayedPhase = computed(() => {
   if (h5 && now.value > Date.parse(current.endAt)) return 'ended';
   return registrationMessage.value ? 'closed' : 'open';
 });
+const attendanceSessions = computed(() => {
+  const { activity, result } = data.value ?? {};
+  if (
+    !activity ||
+    !result ||
+    result.status !== 'submitted' ||
+    result.serverStatus === 'reject' ||
+    activity.historical ||
+    displayedPhase.value === 'ended' ||
+    displayedPhase.value === 'cancelled'
+  )
+    return [];
+  const ids = new Set(
+    h5
+      ? result.sessionResults
+          ?.filter((session) => session.statusCode === 'allocated')
+          .map((session) => session.sessionId)
+      : result.sessions
+          .filter((session) => session.result === 'confirmed')
+          .map((session) => session.id),
+  );
+  return activity.sessions.filter((session) => ids.has(session.id));
+});
+const singleAttendance = computed(() =>
+  attendanceSessions.value.length === 1 ? attendanceSessions.value[0] : undefined,
+);
+const showAttendanceSessions = ref(false);
+const results = ref<HTMLElement>();
+const historical = computed(
+  () =>
+    activity.value?.historical ||
+    displayedPhase.value === 'ended' ||
+    displayedPhase.value === 'cancelled',
+);
+const submitted = computed(() => data.value?.result?.status === 'submitted');
+function attendanceRoute(sessionId: string) {
+  return { name: 'attendance', params: { activityId: id, sessionId } };
+}
+function focusResults() {
+  results.value?.focus();
+  results.value?.scrollIntoView({ block: 'start' });
+}
 function updateRegistrationTime() {
   clearTimeout(registrationTimer);
   now.value = Date.now();
@@ -124,8 +167,11 @@ function share() {
     <page-state :loading="loading" :error="error" @retry="load"
       ><template v-if="data">
         <section class="detail-hero" aria-labelledby="activity-detail-title">
+          <h1 id="activity-detail-title">{{ data.activity.title }}</h1>
           <div class="detail-kicker">
-            <span class="detail-type">{{ data.activity.type }}</span><status-badge>{{
+            <span class="detail-type">{{
+              activityTypeLabel(data.activity.type)
+            }}</span><status-badge>{{
               {
                 published: '已发布',
                 open: data.activity.publicRegistrationOpen || !invitation ? '开放报名' : '受邀报名',
@@ -135,52 +181,121 @@ function share() {
               }[displayedPhase]
             }}</status-badge>
           </div>
-          <h1 id="activity-detail-title">{{ data.activity.title }}</h1>
-          <p class="hero-summary">{{ data.activity.summary }}</p>
+          <p v-if="singleAttendance" class="session-status">
+            <status-badge tone="success">已录取</status-badge> {{ singleAttendance.name }}
+          </p>
+          <p v-else-if="attendanceSessions.length" class="session-status">
+            <status-badge tone="success">已录取</status-badge>
+            {{ attendanceSessions.length }} 个场次
+          </p>
+          <registration-result
+            v-else-if="data.result && submitted && !historical"
+            :result="{ ...data.result, sessions: [], sessionResults: undefined }"
+            compact
+          />
           <dl class="hero-facts">
             <div>
               <dt>时间</dt>
-              <dd>{{ beijing(data.activity.startAt) }} 至 {{ beijing(data.activity.endAt) }}</dd>
+              <dd>
+                {{ beijing(singleAttendance?.startAt ?? data.activity.startAt) }} 至
+                {{ beijing(singleAttendance?.endAt ?? data.activity.endAt) }}
+              </dd>
             </div>
             <div>
               <dt>地点</dt>
-              <dd>{{ data.activity.location }}</dd>
+              <dd>{{ singleAttendance?.location || data.activity.location }}</dd>
             </div>
-            <div v-if="data.activity.registrationDeadline && !data.activity.historical">
+            <div v-if="data.activity.registrationDeadline && !submitted && !historical">
               <dt>报名截止</dt>
               <dd>{{ beijing(data.activity.registrationDeadline) }}</dd>
             </div>
           </dl>
+          <div class="detail-primary">
+            <template v-if="singleAttendance">
+              <van-button block type="primary" :to="attendanceRoute(singleAttendance.id)"
+                >进入现场考勤</van-button
+              >
+            </template>
+            <template v-else-if="attendanceSessions.length">
+              <van-button
+                block
+                type="primary"
+                aria-controls="attendance-sessions"
+                :aria-expanded="showAttendanceSessions"
+                @click="showAttendanceSessions = !showAttendanceSessions"
+                >{{ showAttendanceSessions ? '收起考勤场次' : '选择考勤场次' }}</van-button
+              >
+              <ul
+                v-show="showAttendanceSessions"
+                id="attendance-sessions"
+                class="attendance-choices"
+              >
+                <li v-for="session in attendanceSessions" :key="session.id">
+                  <router-link :to="attendanceRoute(session.id)">
+                    <strong>{{ session.name }}</strong>
+                    <span>{{ beijing(session.startAt) }} 至 {{ beijing(session.endAt) }}</span>
+                  </router-link>
+                </li>
+              </ul>
+            </template>
+            <template v-else-if="historical">
+              <van-button v-if="data.result" block type="primary" to="/my/activities"
+                >查看我的活动记录</van-button
+              >
+            </template>
+            <template v-else-if="submitted">
+              <van-button block type="primary" @click="focusResults">查看场次结果</van-button>
+            </template>
+            <template v-else-if="data.result?.status === 'cancelled' && registrationMessage">
+              <van-button block type="primary" to="/my/activities">查看我的活动记录</van-button>
+            </template>
+            <template v-else>
+              <p v-if="registrationMessage" class="notice">{{ registrationMessage }}</p>
+              <p v-else-if="data.insurance.status !== 'eligible'" class="notice">
+                请先处理下方保险条件，再继续报名。
+              </p>
+              <van-button
+                v-if="invitation"
+                block
+                type="primary"
+                :disabled="data.insurance.status !== 'eligible'"
+                :to="{ name: 'register-invitation', params: { activityId: id } }"
+                >接受邀请</van-button
+              >
+              <van-button
+                v-if="data.activity.publicRegistrationOpen || (!h5 && !invitation)"
+                block
+                :type="invitation ? 'default' : 'primary'"
+                :disabled="Boolean(registrationMessage) || data.insurance.status !== 'eligible'"
+                :to="{ name: 'register', params: { activityId: id } }"
+                >报名参加</van-button
+              >
+              <p
+                v-if="data.activity.registrationInviteReason && !registrationMessage"
+                class="notice"
+              >
+                {{ data.activity.registrationInviteReason }}
+              </p>
+            </template>
+          </div>
         </section>
         <p v-if="data.activity.historical" class="notice">
           普通活动详情受限，当前展示本人历史安全摘要。活动结束不等于已完成正式认定。
         </p>
-        <registration-result
-          v-if="data.result"
-          class="registration-relation"
-          :result="data.result"
-          :activity-sessions="data.activity.sessions"
-          links
-        />
+        <div v-if="data.result" ref="results" tabindex="-1" class="detail-results">
+          <registration-result
+            class="registration-relation"
+            :result="data.result"
+            :activity-sessions="data.activity.sessions"
+          />
+        </div>
         <section class="panel schedule-panel">
           <div class="section-heading">
-            <span class="section-label">时间安排</span>
             <h2>场次与岗位</h2>
           </div>
           <div v-for="s in data.activity.sessions" :key="s.id" class="session-row">
             <h3>{{ s.name }}</h3>
             <p class="muted session-time">{{ beijing(s.startAt) }} 至 {{ beijing(s.endAt) }}</p>
-            <router-link
-              v-if="
-                h5 &&
-                data.result?.status === 'submitted' &&
-                data.result.serverStatus !== 'reject' &&
-                !data.activity.historical
-              "
-              :to="{ name: 'attendance', params: { activityId: id, sessionId: s.id } }"
-              class="text-button"
-              >查看本场次考勤</router-link
-            >
             <p v-if="s.location" class="muted">场次地点：{{ s.location }}</p>
             <p class="session-positions">
               {{
@@ -192,61 +307,88 @@ function share() {
         <insurance-requirement-card :eligibility="data.insurance" :activity-id="id" />
         <section class="panel requirements-panel">
           <div class="section-heading">
-            <span class="section-label">参加前确认</span>
             <h2>参与要求</h2>
           </div>
+          <p v-if="data.activity.summary" class="hero-summary">{{ data.activity.summary }}</p>
           <p class="long-text">{{ data.activity.description }}</p>
           <button class="text-button" @click="share">查看本站分享链接</button>
         </section>
-        <div class="action-bar detail-actions">
+        <div v-if="submitted" class="detail-secondary">
           <p v-if="actionError" class="error action-hint" role="alert">{{ actionError }}</p>
-          <p v-if="registrationMessage" class="notice action-hint">
-            {{ registrationMessage }}
-          </p>
-          <p v-else-if="data.insurance.status !== 'eligible'" class="notice action-hint">
-            请先处理上方保险条件，再继续报名。
-          </p>
-          <p
-            v-if="
-              data.activity.publicRegistrationOpen &&
-              !registrationMessage &&
-              data.activity.registrationInviteReason
-            "
-            class="notice action-hint"
+          <van-button
+            v-if="data.result?.canEdit"
+            :to="{ name: 'register', params: { activityId: id } }"
+            >修改报名</van-button
           >
-            {{ data.activity.registrationInviteReason }}
-          </p>
-          <template v-if="data.result?.status === 'submitted'"
-            ><van-button type="primary" to="/my/activities">查看我的活动</van-button
-            ><van-button
-              v-if="data.result.canEdit"
-              :to="{ name: 'register', params: { activityId: id } }"
-              >修改报名</van-button
-            ><button
-              v-if="data.result.canCancel"
-              class="text-button danger-button"
-              :disabled="pending"
-              @click="cancel"
-            >
-              {{ pending ? '正在取消…' : '取消报名' }}
-            </button></template
-          ><template v-else
-            ><van-button
-              v-if="data.activity.publicRegistrationOpen || !invitation"
-              type="primary"
-              :disabled="Boolean(registrationMessage) || data.insurance.status !== 'eligible'"
-              :to="{ name: 'register', params: { activityId: id } }"
-              >报名参加</van-button
-            ><van-button
-              v-if="invitation"
-              :type="data.activity.publicRegistrationOpen ? 'default' : 'primary'"
-              :disabled="data.insurance.status !== 'eligible'"
-              :to="{ name: 'register-invitation', params: { activityId: id } }"
-              >接受邀请</van-button
-            ></template
+          <button
+            v-if="data.result?.canCancel"
+            class="text-button danger-button"
+            :disabled="pending"
+            @click="cancel"
           >
+            {{ pending ? '正在取消…' : '取消报名' }}
+          </button>
         </div>
       </template></page-state
     >
   </div>
 </template>
+
+<style scoped>
+.detail-hero {
+  padding: var(--srvf-space-md);
+  gap: var(--srvf-space-xs);
+}
+
+.detail-hero h1 {
+  max-width: none;
+  font-size: var(--srvf-text-xl);
+  overflow-wrap: anywhere;
+}
+
+.detail-primary {
+  display: grid;
+  gap: var(--srvf-space-xs);
+}
+
+.detail-primary:empty {
+  display: none;
+}
+
+.session-status {
+  overflow-wrap: anywhere;
+}
+
+.attendance-choices {
+  display: grid;
+  gap: var(--srvf-space-xxs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attendance-choices a {
+  display: grid;
+  gap: var(--srvf-space-xxs);
+  padding: var(--srvf-space-xs);
+  border-radius: var(--srvf-radius-control);
+  background: var(--srvf-tint-info);
+  color: var(--srvf-navy);
+  overflow-wrap: anywhere;
+}
+
+.attendance-choices span {
+  color: var(--srvf-fg-muted);
+  font-size: var(--srvf-text-sm);
+}
+
+.detail-results {
+  scroll-margin-top: calc(var(--srvf-header-height) + var(--srvf-space-md));
+}
+
+.detail-secondary {
+  display: grid;
+  justify-items: start;
+  gap: var(--srvf-space-xs);
+}
+</style>

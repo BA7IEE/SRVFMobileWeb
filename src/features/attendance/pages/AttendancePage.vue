@@ -215,48 +215,26 @@ const example = mock
   : undefined;
 </script>
 <template>
-  <div class="page">
+  <div class="page attendance-page">
     <page-state :loading="loading" :error="error" @retry="load"
       ><template v-if="data"
         ><div class="page-intro onsite-intro">
-          <p class="section-label">现场考勤</p>
           <h1>{{ data.activity.title }}</h1>
           <p>{{ data.session.name ?? '场次名称暂不可读' }}</p>
         </div>
         <section class="panel attendance-status" :data-present="data.state.present">
-          <span class="section-label">当前状态</span>
-          <h2>
+          <h2 v-if="receipt?.action === 'check_out' && !data.state.present">已签退</h2>
+          <h2 v-else>
             {{ data.state.present ? (mock ? '当前在场（演示）' : '当前在场') : '当前不在场' }}
           </h2>
-          <p v-if="!data.state.present" class="muted">
-            {{
-              data.state.hasHistory === true
-                ? '已有历史现场服务段，不代表从未签到'
-                : data.state.hasHistory === null
-                  ? '历史服务段暂无法确认'
-                  : mock
-                    ? '尚无演示现场记录'
-                    : '尚无现场记录'
-            }}
+          <p v-if="earliestCheckout && data.state.present" class="muted">
+            已签到。最早签退时间（北京时间）：{{ earliestCheckout }}
           </p>
-          <p v-if="mock || !wait" class="next-action">下一步：{{ actionName }}</p>
-          <p v-if="wait" class="notice">
-            已签到。最早签退时间（北京时间）：{{ earliestCheckout }}。
-            {{
-              mock
-                ? '到时请重新读取，不会自动签退。'
-                : '到时将重新读取考勤状态；开放后请扫场次签退码。'
-            }}
+          <p v-if="wait" class="muted">
+            {{ mock ? '到时请重新读取，不会自动签退。' : '到时重新读取，开放后请扫场次签退码。' }}
           </p>
-          <van-button plain :disabled="busy" @click="load">重新读取考勤状态</van-button>
-          <p class="help">
-            {{
-              data.session.locationRequired === false
-                ? '本场次不要求定位，不申请定位权限。'
-                : data.session.locationRequired === null
-                  ? '定位策略待确认'
-                  : '本场次需要定位快照'
-            }}
+          <p v-if="data.session.locationRequired === null" class="muted">
+            场次定位策略待确认，请联系现场负责人。
           </p>
           <van-button
             v-if="data.session.locationRequired === true"
@@ -264,9 +242,13 @@ const example = mock
             :loading="locating"
             :disabled="busy || locating"
             @click="requestLocation"
-            >获取本次定位</van-button
+            >先获取本次定位</van-button
           >
         </section>
+        <p v-if="unknown" class="notice" role="alert">
+          打卡结果尚未确认，请重新读取考勤状态并联系负责人核对，勿重复扫码。
+        </p>
+        <p v-if="message" role="alert" class="error-box">{{ message }}</p>
         <scanner-panel
           class="onsite-scanner"
           :simulation="getData().controls?.deviceScenario('camera')"
@@ -274,10 +256,6 @@ const example = mock
           :disabled="busy || unknown || scanBlocked"
           :label="`扫描场次${actionName}码`"
           @recognized="scan" />
-        <p v-if="unknown" class="notice">
-          打卡结果尚未确认，请重新读取考勤状态并联系负责人核对，勿重复扫码。
-        </p>
-        <p v-if="message" role="alert" class="error-box">{{ message }}</p>
         <div v-if="receipt" class="panel receipt-panel" role="status">
           <h2>
             {{ receipt.action === 'check_in' ? '签到' : '签退' }}已记录{{ mock ? '（演示）' : '' }}
@@ -285,12 +263,13 @@ const example = mock
           <p>{{ receipt.message }}</p>
           <p class="muted">{{ beijing(receipt.at) }}</p>
         </div>
-        <button class="text-button member-code-link" :disabled="memberLoading" @click="member">
-          出示本人成员码
-        </button>
-        <p class="safety-note">
-          本页不生成正式时长或贡献；权限、二维码、位置与时间窗仍需真实服务端验收。
-        </p>
+        <div class="attendance-secondary">
+          <button class="text-button" :disabled="busy" @click="load">重新读取考勤状态</button>
+          <button class="text-button member-code-link" :disabled="memberLoading" @click="member">
+            出示本人成员码
+          </button>
+        </div>
+        <p v-if="mock" class="safety-note">本页为演示，不生成正式时长或贡献。</p>
         <credential-popup
           v-model:show="show"
           :payload="memberCode"
@@ -304,3 +283,44 @@ const example = mock
     ></page-state>
   </div>
 </template>
+
+<style scoped>
+.attendance-page {
+  gap: var(--srvf-space-xs);
+}
+
+.onsite-intro {
+  gap: var(--srvf-space-xxs);
+  padding-block: var(--srvf-space-xs);
+}
+
+.onsite-intro h1 {
+  font-size: var(--srvf-text-xl);
+  line-height: 1.24;
+  overflow-wrap: anywhere;
+}
+
+.onsite-intro p:last-child {
+  color: var(--srvf-fg-muted);
+}
+
+.attendance-status,
+.onsite-scanner {
+  padding-block: var(--srvf-space-sm);
+  gap: var(--srvf-space-xs);
+}
+
+.attendance-status h2 {
+  font-size: var(--srvf-text-xl);
+}
+
+.attendance-status > .van-button {
+  justify-self: start;
+}
+
+.attendance-secondary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--srvf-space-sm);
+}
+</style>

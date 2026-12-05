@@ -202,7 +202,7 @@ test('13个主页面：三种职责下等待业务内容，末条记录和主要
   await expect(
     page.getByRole('heading', { name: '城市山野安全联合演练', exact: true }),
   ).toBeVisible();
-  await expect(page.getByText('下一步：签到', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '扫描场次签到码', exact: true })).toBeVisible();
   await clickable(page, '出示本人成员码');
   await page.goto('/#/my/participation');
   await expect(
@@ -284,13 +284,13 @@ test('已报名详情优先本人结果和下一步，取消报名保持次要�
   await expect(page.getByText('报名已提交（演示）', { exact: true })).toBeVisible();
   await expect(page.getByText('候补中', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '报名参加', exact: true })).toHaveCount(0);
-  const primary = page.getByRole('button', { name: '查看我的活动', exact: true });
+  const primary = page.getByRole('button', { name: '进入现场考勤', exact: true });
   await expect(primary).toHaveClass(/van-button--primary/);
   await expect(page.getByRole('button', { name: '取消报名', exact: true })).not.toHaveClass(
     /van-button--primary/,
   );
-  await clickable(page, '查看我的活动');
+  await clickable(page, '进入现场考勤');
   await primary.click();
-  await expect(page).toHaveURL(/#\/my\/activities$/);
-  await expect(page.getByRole('link', { name: '进入本场次考勤', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/#\/activities\/act-multi\/sessions\/session-am\/attendance$/);
+  await expect(page.getByRole('heading', { name: '扫描场次签到码', exact: true })).toBeVisible();
 });

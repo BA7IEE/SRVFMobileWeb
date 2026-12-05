@@ -1,3 +1,16 @@
+<script lang="ts">
+type ListView = {
+  keyword?: string;
+  type?: string;
+  available?: boolean;
+  page?: number;
+  scroll?: number;
+};
+
+// H5 keeps only the view state in memory, scoped to the authenticated session.
+const sessionViews = new WeakMap<object, ListView>();
+</script>
+
 <script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted, nextTick } from 'vue';
 import { onBeforeRouteLeave } from 'vue-router';
@@ -8,26 +21,29 @@ import type { ActivityListItem, AppError } from '../../../data/models';
 import { appError } from '../../../shared/errors';
 import PageState from '../../../shared/components/PageState.vue';
 import StatusBadge from '../../../shared/components/StatusBadge.vue';
+import { activityTypeLabel, activityTypes } from '../activity-types';
 import { beijing } from '../../../shared/time';
 const auth = useAuth();
 const key = 'srvf:ui:activities:' + auth.member?.id;
 const epoch = auth.epoch;
-let saved: {
-  keyword?: string;
-  type?: string;
-  available?: boolean;
-  page?: number;
-  scroll?: number;
-} = {};
-try {
-  const raw: unknown = __H5__ ? {} : JSON.parse(sessionStorage.getItem(key) ?? '{}');
-  if (raw && typeof raw === 'object') saved = raw as typeof saved;
-} catch {
-  /* 存储不可用或偏好损坏时使用默认值 */
+const h5 = __H5__;
+const session = auth.session;
+const typeOptions = h5
+  ? activityTypes
+  : new Map(['培训', '演练', '服务'].map((type) => [type, type]));
+let saved: ListView = {};
+if (h5) {
+  if (session) saved = sessionViews.get(session) ?? {};
+} else {
+  try {
+    const raw: unknown = JSON.parse(sessionStorage.getItem(key) ?? '{}');
+    if (raw && typeof raw === 'object') saved = raw as ListView;
+  } catch {
+    /* 存储不可用或偏好损坏时使用默认值 */
+  }
 }
 const keyword = ref(typeof saved.keyword === 'string' ? saved.keyword : '');
-const type = ref(['培训', '演练', '服务'].includes(saved.type ?? '') ? saved.type! : '');
-const h5 = __H5__;
+const type = ref(saved.type && typeOptions.has(saved.type) ? saved.type : '');
 const available = ref(saved.available === true);
 const items = ref<ActivityListItem[]>([]);
 const error = ref<AppError>();
@@ -42,18 +58,20 @@ const restorePages = Number.isInteger(saved.page) ? Math.min(50, Math.max(1, sav
 const restoreScroll =
   typeof saved.scroll === 'number' && Number.isFinite(saved.scroll) ? Math.max(0, saved.scroll) : 0;
 function persist(scroll = window.scrollY) {
-  if (__H5__ || !auth.ready || auth.epoch !== epoch) return;
+  if (!auth.ready || auth.epoch !== epoch) return;
+  const view = {
+    keyword: keyword.value,
+    type: type.value,
+    available: available.value,
+    page: page.value,
+    scroll,
+  };
+  if (h5) {
+    if (auth.session) sessionViews.set(auth.session, view);
+    return;
+  }
   try {
-    sessionStorage.setItem(
-      key,
-      JSON.stringify({
-        keyword: keyword.value,
-        type: type.value,
-        available: available.value,
-        page: page.value,
-        scroll,
-      }),
-    );
+    sessionStorage.setItem(key, JSON.stringify(view));
   } catch {
     /* 偏好写入失败不阻断浏览 */
   }
@@ -148,39 +166,22 @@ function dateParts(value: string) {
 </script>
 <template>
   <div class="page activities-page">
-    <div class="page-intro activities-intro">
-      <p class="section-label">活动目录</p>
-      <h1>一起行动</h1>
-      <p class="muted">找到适合你的活动，按场次参与。</p>
-    </div>
+    <h1 id="activity-board-title">活动日程</h1>
     <section class="filter-panel" aria-label="活动筛选">
-      <div class="field search-field">
-        <label for="activity-search" class="section-label">搜索活动</label
-        ><input
-          id="activity-search"
-          v-model="keyword"
-          type="search"
-          placeholder="活动名称"
-          :disabled="h5 && available"
-        />
+      <label class="check-label available-filter">
+        <input v-model="available" type="checkbox" />{{
+          h5 ? '只看公开报名活动' : '只看可报名活动'
+        }}
+      </label>
+      <div v-if="!h5 || !available" class="filter-controls">
+        <input v-model="keyword" aria-label="搜索活动" type="search" placeholder="搜索活动" />
+        <select v-model="type" aria-label="活动类型">
+          <option value="">全部类型</option>
+          <option v-for="[code, label] in typeOptions" :key="code" :value="code">
+            {{ label }}
+          </option>
+        </select>
       </div>
-      <div class="filter-controls">
-        <div class="pill-filter" aria-label="活动类型">
-          <button
-            v-for="t in ['', '培训', '演练', '服务']"
-            :key="t"
-            :aria-pressed="type === t"
-            :disabled="h5 && available"
-            @click="type = t"
-          >
-            {{ t || '全部' }}
-          </button>
-        </div>
-        <label class="check-label available-filter"
-          ><input v-model="available" type="checkbox" />只看可报名活动</label
-        >
-      </div>
-      <p v-if="h5 && available" class="help">按服务端可报名条件筛选，不叠加搜索和类型。</p>
     </section>
     <page-state
       :loading="loading && !items.length"
@@ -190,13 +191,7 @@ function dateParts(value: string) {
       @retry="load()"
     >
       <section class="activity-board" aria-labelledby="activity-board-title">
-        <div class="board-heading">
-          <div>
-            <span class="section-label">近期安排</span>
-            <h2 id="activity-board-title">活动日程</h2>
-          </div>
-          <span class="result-count">共 {{ total }} 项</span>
-        </div>
+        <span class="result-count">共 {{ total }} 项</span>
         <div class="activity-list">
           <router-link
             v-for="a in items"
@@ -211,13 +206,14 @@ function dateParts(value: string) {
             <div class="event-body">
               <div class="event-topline">
                 <span class="event-type"
-                  >{{ a.type }}<template v-if="a.invitation"> · 受邀可见</template></span
+                  >{{ activityTypeLabel(a.type)
+                  }}<template v-if="a.invitation"> · 受邀可见</template></span
                 ><status-badge :tone="a.phase === 'open' ? 'success' : 'neutral'">{{
                   phases[a.phase]
                 }}</status-badge>
               </div>
               <h2>{{ a.title }}</h2>
-              <p class="event-summary">{{ a.summary }}</p>
+              <p v-if="a.summary" class="event-summary">{{ a.summary }}</p>
               <div class="event-facts">
                 <p><span>时间</span>{{ beijing(a.startAt) }}</p>
                 <p><span>地点</span>{{ a.location }}</p>
@@ -244,3 +240,34 @@ function dateParts(value: string) {
     </page-state>
   </div>
 </template>
+
+<style scoped>
+.activities-page {
+  gap: var(--srvf-space-xs);
+}
+
+.activities-page h1 {
+  font-size: var(--srvf-text-xl);
+}
+
+.filter-panel {
+  gap: var(--srvf-space-xxs);
+  padding-bottom: var(--srvf-space-xs);
+}
+
+.filter-controls {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--srvf-space-xs);
+}
+
+.filter-controls input,
+.filter-controls select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+}
+
+.result-count {
+  justify-self: end;
+}
+</style>
