@@ -20,7 +20,15 @@ export async function request(path: string, init: RequestInit): Promise<WireResp
   const cookiePut = init.method === 'PUT' && url.pathname === '/api/app/v1/me/wecom';
   const cookieAction = cookiePost || cookiePut;
   const passwordProof = init.method === 'POST' && url.pathname === '/api/auth/v1/step-up/password';
-  if (!cookieAction && !passwordProof && !url.pathname.startsWith('/api/app/v1/'))
+  const passwordRecovery =
+    init.method === 'POST' &&
+    (path === '/api/auth/v1/password-reset' || path === '/api/auth/v1/password-reset/send-code');
+  if (
+    !cookieAction &&
+    !passwordProof &&
+    !passwordRecovery &&
+    !url.pathname.startsWith('/api/app/v1/')
+  )
     throw fail('not-configured', '接口未接通');
   let response: Response;
   try {

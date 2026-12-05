@@ -22,6 +22,16 @@ export const router = createRouter({
       component: () => import('../../features/auth/pages/LoginPage.vue'),
       meta: { title: '登录', public: true },
     },
+    ...(__H5__
+      ? [
+          {
+            path: '/password-recovery',
+            name: 'password-recovery',
+            component: () => import('../../features/auth/pages/PasswordRecoveryPage.vue'),
+            meta: { title: '找回密码', public: true },
+          },
+        ]
+      : []),
     {
       path: '/activities',
       name: 'activities',
@@ -178,7 +188,8 @@ router.beforeEach(async (to) => {
     return '/system/not-configured';
   const auth = useAuth();
   if (auth.state !== 'unavailable') await auth.restoreSession();
-  if (to.name === 'login' && auth.ready) return safeTarget(to.query.returnTo);
+  if ((to.name === 'login' || to.name === 'password-recovery') && auth.ready)
+    return safeTarget(to.query.returnTo);
   if (to.meta.public) return true;
   const returnTo = safeTarget(to.query.returnTo ?? to.path);
   if (auth.state === 'unavailable') return { path: '/system/unavailable', query: { returnTo } };

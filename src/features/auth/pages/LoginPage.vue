@@ -23,11 +23,17 @@ const errors = computed(() =>
 );
 const mock = __MOCK__;
 const choices = getData().auth.getLoginOptions();
+const recovery = getData().passwordRecovery;
 const wecom = getData().wecom;
 const wecomBrowser = inWecom();
 const openingWecom = ref(false);
 onMounted(() => {
-  if (wecom && ['anonymous', 'expired'].includes(auth.state) && claimWecomAutoLogin())
+  if (
+    wecom &&
+    route.query.passwordReset !== '1' &&
+    ['anonymous', 'expired'].includes(auth.state) &&
+    claimWecomAutoLogin()
+  )
     void startWecom();
 });
 async function startWecom() {
@@ -129,6 +135,13 @@ function choose(value: (typeof choices)[number]) {
       ><van-button v-if="wecom && !openingWecom" block :disabled="loading" @click="startWecom"
         >企业微信登录</van-button
       >
+      <router-link
+        v-if="recovery && !openingWecom"
+        class="text-button login-help"
+        :to="{ name: 'password-recovery', query: { returnTo: safeTarget(route.query.returnTo) } }"
+        >忘记密码</router-link
+      >
+      <p v-if="route.query.passwordReset === '1'" role="status">请使用新密码登录。</p>
       <button
         class="text-button login-help"
         @click="

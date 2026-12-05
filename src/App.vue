@@ -17,7 +17,7 @@ const MockPanel = __MOCK__
 const mock = __MOCK__;
 const tabs = computed(() => Boolean(route.meta.tab) && auth.ready);
 const showBack = computed(() => {
-  if (route.meta.tab || route.name === 'login') return false;
+  if (route.meta.tab || route.name === 'login' || route.name === 'password-recovery') return false;
   if (route.name === 'system') return hasInAppHistory(router.options.history.state.back);
   return true;
 });
