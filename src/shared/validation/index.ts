@@ -17,6 +17,9 @@ export function loginErrors(account: string, password: string) {
 }
 export function passwordError(old: string, next: string, repeat: string) {
   if (!old) return '请输入原密码';
+  return newPasswordError(next, repeat);
+}
+export function newPasswordError(next: string, repeat: string) {
   if (next.length < 8 || next.length > 128 || !/[a-zA-Z]/.test(next) || !/\d/.test(next))
     return '新密码须为 8—128 位，包含字母和数字';
   if (next !== repeat) return '两次新密码不一致';

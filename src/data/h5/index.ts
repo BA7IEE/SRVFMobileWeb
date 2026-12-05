@@ -8,6 +8,7 @@ import { createWire } from '../wire/operations';
 import { ordinaryActivities } from '../wire/ordinary-activity';
 import { connectMember } from './member';
 import { request } from './http';
+import { passwordRecovery } from './password-recovery';
 
 import { browserGeneration } from './generation';
 const lockName = 'srvf:h5:session';
@@ -141,6 +142,7 @@ export function createH5Ports(
     );
   }
   const ports = createUnconfiguredPorts();
+  ports.passwordRecovery = passwordRecovery;
   ports.auth = {
     getLoginOptions: () => [],
     restoreSession: () => recover(),
