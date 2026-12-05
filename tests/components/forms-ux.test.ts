@@ -4,7 +4,7 @@ import { showConfirmDialog } from 'vant';
 import RegisterPage from '../../src/features/registrations/pages/RegisterPage.vue';
 import InsurancePage from '../../src/features/insurance/pages/InsurancePage.vue';
 import DynamicQuestions from '../../src/shared/components/DynamicQuestions.vue';
-import { fail } from '../../src/shared/errors';
+import { fail, RegistrationUploadError } from '../../src/shared/errors';
 import type { SelfInsurance } from '../../src/data/models';
 
 const port = vi.hoisted(() => ({
@@ -250,6 +250,49 @@ describe('动态题错误语义', () => {
 });
 
 describe('报名读取与服务端字段错误', () => {
+  it('必填附件缺失时阻止提交；上传失败后附件、文字和场次均保留', async () => {
+    const definition = await registration.getForm();
+    registration.getForm.mockResolvedValueOnce({
+      ...definition,
+      questions: [
+        ...definition.questions,
+        { code: 'proof', label: '证明附件', type: 'file', required: true },
+      ],
+    });
+    wrapper = mount(RegisterPage, {
+      attachTo: document.body,
+      global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
+    });
+    await flushPromises();
+    await wrapper.get('#q-contact').setValue('合成称呼');
+    await wrapper.get('input[type="checkbox"]').setValue(true);
+    await submit();
+    expect(wrapper.get('#err-proof').text()).toBe('请填写此项');
+    expect(registration.submit).not.toHaveBeenCalled();
+
+    const file = new File(['pdf'], 'proof.pdf', { type: 'application/pdf' });
+    const input = wrapper.get('#q-proof');
+    Object.defineProperty(input.element, 'files', { value: [file] });
+    await input.trigger('change');
+    registration.submit.mockRejectedValueOnce(
+      new RegistrationUploadError('附件会话已过期，请重新上传并提交。'),
+    );
+    await submit();
+    const firstIntent = registration.submit.mock.calls[0]![0];
+    expect(firstIntent).toMatchObject({
+      answers: { contact: '合成称呼', proof: file },
+      preferences: [{ sessionId: 'synthetic-session', positionIds: [] }],
+    });
+    expect(wrapper.get('button[type="submit"]').text()).toBe('重新上传并提交报名');
+    expect(wrapper.text()).toContain(file.name);
+    expect(wrapper.get<HTMLInputElement>('#q-contact').element.value).toBe('合成称呼');
+    expect(wrapper.get<HTMLInputElement>('input[type="checkbox"]').element.checked).toBe(true);
+
+    await submit();
+    expect(registration.submit).toHaveBeenCalledTimes(2);
+    expect(registration.submit).toHaveBeenLastCalledWith(firstIntent);
+  });
+
   it('改正已报错题立即更新该题错误，保留未修改题目的服务端错误', async () => {
     const definition = await registration.getForm();
     registration.getForm.mockResolvedValueOnce({

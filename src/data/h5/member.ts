@@ -2,7 +2,12 @@ import type { Ports } from '../ports';
 import type { ActivityListItem, RegistrationResult, SelfInsurance } from '../models';
 import { createWire } from '../wire/operations';
 import { activityRegistrationForm } from '../wire/activity';
-import { fail } from '../../shared/errors';
+import {
+  appError,
+  fail,
+  RegistrationFormVersionError,
+  RegistrationUploadError,
+} from '../../shared/errors';
 import { registrationWindowMessage } from '../../shared/registration-window';
 
 async function readPage<T>(
@@ -25,7 +30,11 @@ async function readPage<T>(
   };
 }
 
-export function connectMember(ports: Ports, wire: ReturnType<typeof createWire>) {
+export function connectMember(
+  ports: Ports,
+  wire: ReturnType<typeof createWire>,
+  captureIdentity = (): (() => void) => () => {},
+) {
   type DirectoryRow = Awaited<ReturnType<typeof wire.listActivities>>['items'][number];
   function item(r: DirectoryRow): ActivityListItem {
     return {
@@ -213,18 +222,61 @@ export function connectMember(ports: Ports, wire: ReturnType<typeof createWire>)
     return scope && scope.attendance.state !== 'unknown' ? { title: scope.title, state } : null;
   };
   ports.registrations.submit = async (intent) => {
-    const receipt = await wire.register(
-      intent.activityId,
-      {
-        operationKey: intent.key,
-        formVersion: intent.formVersion,
-        preferences: intent.preferences,
-        answers: Object.entries(intent.answers).map(([fieldCode, value]) => ({ fieldCode, value })),
-      },
-      intent.invitationId,
-    );
+    const assertIdentity = captureIdentity();
+    const answers: Parameters<typeof wire.register>[1]['answers'] = [];
+    const expirations: number[] = [];
+    const expired = () => new RegistrationUploadError('附件会话已过期，请重新上传并提交。');
+    for (const [fieldCode, value] of Object.entries(intent.answers)) {
+      if (value === undefined) continue;
+      if (!(value instanceof File)) {
+        answers.push({ fieldCode, value });
+        continue;
+      }
+      assertIdentity();
+      try {
+        const session = await wire.createUploadSession(intent.activityId);
+        assertIdentity();
+        if (session.formVersion !== intent.formVersion) throw new RegistrationFormVersionError();
+        const expiresAt = Date.parse(session.expiresAt);
+        if (expiresAt <= Date.now()) throw expired();
+        await wire.upload(intent.activityId, session.id, session.token, value);
+        answers.push({ fieldCode, uploadSessionId: session.id });
+        expirations.push(expiresAt);
+      } catch (error) {
+        const { kind, message } = appError(error);
+        if (
+          error instanceof RegistrationFormVersionError ||
+          error instanceof RegistrationUploadError ||
+          kind === 'unauthenticated' ||
+          kind === 'cancelled'
+        )
+          throw error;
+        const detail = kind === 'result-unknown' ? '未收到附件回执' : message;
+        throw new RegistrationUploadError(`附件上传未完成：${detail}。请重新上传并提交。`);
+      }
+    }
+    if (expirations.some((expiresAt) => expiresAt <= Date.now())) throw expired();
+    assertIdentity();
+    const receipt = await wire
+      .register(
+        intent.activityId,
+        {
+          operationKey: intent.key,
+          formVersion: intent.formVersion,
+          preferences: intent.preferences,
+          answers,
+        },
+        intent.invitationId,
+      )
+      .catch((error: unknown) => {
+        if (appError(error).kind === 'contract-mismatch')
+          throw fail('result-unknown', '报名回执无法确认，请查询原报名结果');
+        throw error;
+      });
     try {
+      assertIdentity();
       const row = (await own(intent.activityId)).find((r) => r.id === receipt.registrationId);
+      assertIdentity();
       if (row) return row;
     } catch {
       /* The write already has a receipt. Never retry it on a failed read. */

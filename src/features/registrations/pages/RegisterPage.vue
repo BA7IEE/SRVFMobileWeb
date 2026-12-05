@@ -13,7 +13,11 @@ import type {
 } from '../../../data/models';
 import { questionError, preferenceError, safeField } from '../../../shared/validation';
 import { qualificationAllowsSelection, qualificationMessage } from '../../../shared/qualification';
-import { appError, RegistrationFormVersionError } from '../../../shared/errors';
+import {
+  appError,
+  RegistrationFormVersionError,
+  RegistrationUploadError,
+} from '../../../shared/errors';
 import { beijing } from '../../../shared/time';
 import { registrationWindowMessage } from '../../../shared/registration-window';
 import { getDraft, saveDraft, clearDraft } from '../drafts';
@@ -34,6 +38,7 @@ const answers = ref<Record<string, unknown>>({});
 const preferences = ref<Preferences>([]);
 const errors = ref<Record<string, string>>({});
 const errorMessage = ref('');
+const retryUpload = ref(false);
 const rejectedForm = shallowRef<RegistrationFormDefinition>();
 const busy = ref(false);
 const unknown = ref(false);
@@ -98,7 +103,6 @@ const { data, loading, error, load } = useResource(async () => {
           const old = previous.questions.find((item) => item.code === q.code);
           return (
             JSON.stringify(old) === JSON.stringify(q) &&
-            q.type !== 'file' &&
             Object.hasOwn(answers.value, q.code) &&
             !questionError(q, answers.value[q.code])
           );
@@ -199,6 +203,7 @@ function updateAnswers(next: Record<string, unknown>) {
 async function submit() {
   if (!canSubmit.value || !data.value) return;
   errors.value = {};
+  retryUpload.value = false;
   errorMessage.value = registrationBlock(data.value.activity) ?? '';
   if (errorMessage.value) return;
   for (const q of data.value.form.questions) {
@@ -218,7 +223,7 @@ async function submit() {
   try {
     await showConfirmDialog({
       title: invite ? '接受邀请并提交报名' : '确认提交报名',
-      message: `${data.value.activity.title}\n${summary.value.join('\n\n')}\n\n提交只表示已收到，具体结果按场次展示。${mock ? '所有数据均为演示。' : ''}`,
+      message: `${data.value.activity.title}\n${summary.value.join('\n\n')}\n\n提交不代表场次已录取。${mock ? '所有数据均为演示。' : ''}`,
     });
   } catch {
     busy.value = false;
@@ -250,6 +255,7 @@ async function submit() {
     if (!active) return;
     const err = appError(e);
     errorMessage.value = err.message;
+    retryUpload.value = e instanceof RegistrationUploadError;
     if (e instanceof RegistrationFormVersionError) rejectedForm.value = form;
     if (err.fieldErrors) {
       const fields = new Set(data.value.form.questions.map((question) => question.code));
@@ -296,6 +302,7 @@ function startEditing() {
 }
 onBeforeRouteLeave(async (to) => {
   if (!auth.ready) return true;
+  if (busy.value) return false;
   if (to.name === 'insurance' && to.query.fromActivity === id) {
     saveDraft(draftKey, { answers: answers.value, preferences: preferences.value });
     return true;
@@ -350,7 +357,7 @@ onUnmounted(() => {
                   : data.activity.registrationInvite?.sessionId
                     ? '请在邀请指定的场次内选择岗位。'
                     : '请核对场次与岗位后接受邀请。'
-                : '按场次报名，提交后查看各场次结果。'
+                : '选择本次报名的场次与岗位。'
             }}
           </p>
         </div>
@@ -378,7 +385,7 @@ onUnmounted(() => {
             novalidate
             :show-error-message="false"
             @submit="submit"
-            ><section class="panel form-section">
+            ><section class="panel form-section" :inert="busy">
               <div class="form-section-heading">
                 <span class="step-index" aria-hidden="true">1</span>
                 <div>
@@ -410,7 +417,7 @@ onUnmounted(() => {
                 </p>
               </div>
             </section>
-            <section class="panel form-section">
+            <section class="panel form-section" :inert="busy">
               <div class="form-section-heading">
                 <span class="step-index" aria-hidden="true">2</span>
                 <div>
@@ -436,7 +443,7 @@ onUnmounted(() => {
                 <span class="step-index" aria-hidden="true">3</span>
                 <div>
                   <h3>本次报名摘要</h3>
-                  <p class="help">提交表示已收到报名，各场次结果需另行查看。</p>
+                  <p class="help">提交报名不代表场次已录取。</p>
                 </div>
               </div>
               <p v-for="(line, index) in summary" :key="index" class="long-text summary-lines">
@@ -453,7 +460,7 @@ onUnmounted(() => {
                 block
                 :disabled="!canSubmit"
                 :loading="busy"
-                >核对并提交报名</van-button
+                >{{ retryUpload ? '重新上传并提交报名' : '核对并提交报名' }}</van-button
               >
             </div>
           </van-form></template
