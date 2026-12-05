@@ -1,4 +1,8 @@
-import { fail, RegistrationFormVersionError } from '../../shared/errors';
+import {
+  fail,
+  PublishReviewConflictError,
+  RegistrationFormVersionError,
+} from '../../shared/errors';
 import type { ErrorKind } from '../models';
 export type WireRequest = {
   method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
@@ -137,6 +141,10 @@ export function envelope(response: WireResponse): unknown {
   if (code !== 0) {
     if (code === 21036) throw new RegistrationFormVersionError();
     const entry = known[code];
+    if (code === 20032 || code === 20143) {
+      if (response.status !== 409) throw fail('contract-mismatch', '提审冲突响应状态不符');
+      throw new PublishReviewConflictError(entry.message);
+    }
     throw fail(
       entry?.kind ?? 'business-rejected',
       entry?.message ?? '服务拒绝当前操作，请重新核对状态',

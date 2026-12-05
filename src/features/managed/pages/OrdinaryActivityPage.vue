@@ -3,7 +3,12 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { Button as VanButton, showConfirmDialog } from 'vant';
 import { getData } from '../../../data';
 import type { OrdinaryActivityPort } from '../../../data/wire/ordinary-activity';
-import { appError, fail, RegistrationFormVersionError } from '../../../shared/errors';
+import {
+  appError,
+  fail,
+  PublishReviewConflictError,
+  RegistrationFormVersionError,
+} from '../../../shared/errors';
 import { activityWorkStatus, rosterStatusLabel } from '../../../shared/labels';
 
 const port = getData().ordinaryActivities;
@@ -207,7 +212,8 @@ function reconcileReview(id: string) {
   const attempt = reviewAttempts.get(id);
   if (!attempt) return;
   if (!attempt.receipt) {
-    message.value = '提审结果尚未确认，可用原操作再次核对，不会重复创建申请。';
+    message.value =
+      '提审结果尚未确认，可在本页用原操作核对。离开或重新加载本页后无法恢复原操作，请先查看审核记录；如需再次提审，须重新预览并确认。';
     return;
   }
   const d = selected.value;
@@ -237,6 +243,16 @@ async function sendReview(id: string, attempt: ReviewAttempt, retry: boolean) {
       if (e instanceof RegistrationFormVersionError) {
         reviewAttempts.delete(id);
         message.value = '报名表已变化，请重新核对后再提审。';
+      } else if (e instanceof PublishReviewConflictError) {
+        // These conflicts are returned only when no matching receipt is replayed.
+        reviewAttempts.delete(id);
+        message.value = '本次提审未提交：' + error.message + '。如需再提审，请重新预览并确认。';
+        try {
+          await read(id);
+        } catch {
+          needsReadback.value = true;
+          message.value += ' 当前记录读取失败，请刷新记录。';
+        }
       } else if (
         !retry &&
         ['validation', 'forbidden', 'not-found', 'conflict'].includes(error.kind)

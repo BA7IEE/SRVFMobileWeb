@@ -598,6 +598,90 @@ describe('发起人初次发布审核', () => {
       status === 'returned' ? '审核状态已更新' : '等待独立审核',
     );
   });
+  it.each([
+    [20032, '活动已有待处理的发布审核'],
+    [20143, '该提审操作标识已用于其他内容'],
+  ] as const)('同键核对收到明确冲突 %i 后只读刷新并终止旧确认', async (code, reason) => {
+    const t = await openDraft([
+      form(1),
+      new DeliveryError('not-sent'),
+      rejection(code, reason),
+      ...reads('pending', 'other-review'),
+      ...reads('returned', 'other-review'),
+      form(2),
+      receipt(),
+      ...reads('pending'),
+    ]);
+    await click('提交发布审核');
+    const beforeRetry = t.requests.length;
+    await click('用原操作核对提审');
+    expect(t.requests.slice(beforeRetry).map((r) => r.method)).toEqual([
+      'POST',
+      'GET',
+      'GET',
+      'GET',
+      'GET',
+      'GET',
+      'GET',
+    ]);
+    expect(writes(t)[1]?.body).toEqual(writes(t)[0]?.body);
+    expect(wrapper.get('[role=status]').text()).toContain('本次提审未提交：' + reason);
+    expect(findButton('用原操作核对提审')).toBeUndefined();
+    expect(findButton('提交发布审核')).toBeUndefined();
+    await click('刷新记录');
+    expect(writes(t)).toHaveLength(2);
+    await click('提交发布审核');
+    expect(showConfirmDialog).toHaveBeenCalledTimes(2);
+    expect(writes(t)).toHaveLength(3);
+    expect(writes(t)[2]?.body).toMatchObject({
+      expectedRegistrationFormVersion: 2,
+      operationKey: expect.any(String),
+    });
+    expect(writes(t)[2]?.body).not.toMatchObject({
+      operationKey: (writes(t)[0]?.body as { operationKey: string }).operationKey,
+    });
+  });
+  it('非 409 的冲突信封仍是未知结果，保留原确认直到离开本页', async () => {
+    const t = await openDraft([
+      form(1),
+      new DeliveryError('unknown'),
+      { ...rejection(20032, '活动已有待处理的发布审核'), status: 502 },
+      draftList,
+      options,
+      ...reads('pending'),
+    ]);
+    await click('提交发布审核');
+    await click('用原操作核对提审');
+    expect(writes(t)[1]?.body).toEqual(writes(t)[0]?.body);
+    expect(findButton('用原操作核对提审')).toBeDefined();
+    expect(wrapper.get('[role=status]').text()).toContain('重新加载本页后无法恢复原操作');
+    wrapper.unmount();
+    wrapper = mount(OrdinaryActivityPage);
+    await flushPromises();
+    await click(title);
+    expect(findButton('用原操作核对提审')).toBeUndefined();
+    expect(findButton('提交发布审核')).toBeUndefined();
+    expect(writes(t)).toHaveLength(2);
+    expect(wrapper.text()).toContain('状态：待发布审核');
+  });
+  it('明确冲突后即使刷新失败，也不得用旧确认补发', async () => {
+    const t = await openDraft([
+      form(1),
+      new DeliveryError('not-sent'),
+      rejection(20032, '活动已有待处理的发布审核'),
+      new Error('readback failed'),
+      options,
+      ...reads('returned', 'other-review'),
+    ]);
+    await click('提交发布审核');
+    await click('用原操作核对提审');
+    expect(wrapper.get('[role=status]').text()).toContain('当前记录读取失败，请刷新记录');
+    expect(findButton('用原操作核对提审')).toBeUndefined();
+    expect(findButton('提交发布审核')).toBeUndefined();
+    await click('刷新记录');
+    expect(findButton('提交发布审核')?.element.disabled).toBe(false);
+    expect(writes(t)).toHaveLength(2);
+  });
   it('回执绑定错误不得报成功；有效回执与读回不符时刷新不重发', async () => {
     const t = await openDraft([
       form(1),
