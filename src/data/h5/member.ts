@@ -170,8 +170,10 @@ export function connectMember(
       throw fail('contract-mismatch', '报名详情与当前活动不一致');
     return detail;
   }
-  ports.registrations.getSessionResults = async (registrationId, activityId) =>
-    (await ownDetail(registrationId, activityId)).sessionResults;
+  ports.registrations.getSessionResults = async (registrationId, activityId) => {
+    const detail = await ownDetail(registrationId, activityId);
+    return { serverStatus: detail.statusCode, sessionResults: detail.sessionResults };
+  };
   async function withSessionResults(
     row: RegistrationResult,
     assertIdentity: () => void,

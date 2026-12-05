@@ -103,7 +103,7 @@ describe('H5 已有契约的队员表面', () => {
       );
     await expect(
       ports.registrations.getSessionResults!(registration.id, registration.activityId),
-    ).resolves.toEqual([]);
+    ).resolves.toEqual({ serverStatus: 'pending', sessionResults: [] });
     await expect(
       ports.registrations.getSessionResults!(registration.id, registration.activityId),
     ).rejects.toHaveProperty('kind', 'contract-mismatch');

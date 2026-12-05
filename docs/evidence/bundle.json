@@ -1,20 +1,20 @@
 {
   "dist": {
     "files": 55,
-    "allJsCssGzip": 262849,
+    "allJsCssGzip": 262963,
     "decoderGzip": 47468,
-    "withoutDecoderGzip": 215381
+    "withoutDecoderGzip": 215495
   },
   "dist-mock": {
     "files": 62,
-    "allJsCssGzip": 283163,
+    "allJsCssGzip": 283298,
     "decoderGzip": 47468,
-    "withoutDecoderGzip": 235695
+    "withoutDecoderGzip": 235830
   },
   "dist-h5": {
     "files": 60,
-    "allJsCssGzip": 282348,
+    "allJsCssGzip": 282436,
     "decoderGzip": 47468,
-    "withoutDecoderGzip": 234880
+    "withoutDecoderGzip": 234968
   }
 }

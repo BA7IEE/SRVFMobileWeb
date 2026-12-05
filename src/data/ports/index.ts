@@ -38,7 +38,7 @@ export type Ports = {
     getSessionResults?(
       registrationId: string,
       activityId: string,
-    ): Promise<M.RegistrationSessionResult[] | undefined>;
+    ): Promise<Pick<M.RegistrationResult, 'serverStatus' | 'sessionResults'>>;
     cancel(id: string): Promise<void>;
     getMyActivities(): Promise<M.RegistrationResult[]>;
   };

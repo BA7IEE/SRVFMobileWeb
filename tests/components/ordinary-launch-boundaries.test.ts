@@ -150,9 +150,9 @@ function pending<T>() {
   return { promise, resolve };
 }
 describe('我的活动逐场读回', () => {
-  it('仅当前已录取场次提供考勤入口，缺少名称不暴露主键', async () => {
-    const start = new Date(Date.now() - 3600000).toISOString();
-    const end = new Date(Date.now() + 3600000).toISOString();
+  it.each([10, 60])('开场前 %i 分钟可查询本人考勤状态，不推断窗口', async (minutes) => {
+    const start = new Date(Date.now() + minutes * 60000).toISOString();
+    const end = new Date(Date.now() + 7200000).toISOString();
     const session = { ...fixture.data.sessions[0]!, startAt: start, endAt: end };
     const t = new FakeTransport([
       page([
@@ -165,10 +165,19 @@ describe('我的活动逐场读回', () => {
           endAt: end,
           location: '集合点',
           myRegistrationId: registration,
-          myRegistrationStatusCode: 'pass',
+          myRegistrationStatusCode: 'pending',
           myRegisteredAt: start,
         },
       ]),
+      ok({
+        ...ownRow,
+        statusCode: 'pass',
+        sessionResults: [
+          { sessionId: session.id, statusCode: 'allocated' },
+          { sessionId: 'unresolved-private-key', statusCode: 'allocated' },
+        ],
+      }),
+      projectionUnavailable,
       ok({
         ...ownRow,
         statusCode: 'pass',
@@ -192,10 +201,15 @@ describe('我的活动逐场读回', () => {
       },
     });
     await flushPromises();
-    expect(wrapper.text()).not.toContain('进入本场次考勤');
+    expect(wrapper.text()).not.toContain('查看本场考勤状态');
     await findButton('展开场次结果')!.trigger('click');
     await flushPromises();
-    expect(wrapper.findAll('a').filter((a) => a.text() === '进入本场次考勤')).toHaveLength(1);
+    expect(wrapper.findAll('a').filter((a) => a.text() === '查看本场考勤状态')).toHaveLength(2);
+    expect(wrapper.text()).toContain('场次资料读取失败');
+    expect(wrapper.text()).not.toContain('场次名称未提供');
+    await findButton('重新读取场次资料')!.trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('场次资料读取失败');
     expect(wrapper.text()).toContain('场次名称未提供');
     expect(wrapper.text()).not.toContain('unresolved-private-key');
   });

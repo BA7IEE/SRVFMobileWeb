@@ -1,25 +1,14 @@
 <script setup lang="ts">
 import type { RegistrationResult } from '../../data/models';
 import StatusBadge from './StatusBadge.vue';
-const props = defineProps<{
+defineProps<{
   result: RegistrationResult;
   activitySessions?: readonly { id: string; name: string; startAt?: string; endAt?: string }[];
-  attendanceTime?: number;
+  namesUnavailable?: boolean;
   links?: boolean;
   compact?: boolean;
   showEmpty?: boolean;
 }>();
-function activeSession(id: string) {
-  const session = props.activitySessions?.find((s) => s.id === id);
-  const now = props.attendanceTime;
-  return (
-    now !== undefined &&
-    session?.startAt &&
-    session.endAt &&
-    Date.parse(session.startAt) <= now &&
-    now < Date.parse(session.endAt)
-  );
-}
 const statuses = {
   pending: '待审核',
   pass: '已通过',
@@ -86,25 +75,20 @@ const sessionTones = {
         <div class="result-session-main">
           <strong>{{
             activitySessions?.find((session) => session.id === s.sessionId)?.name ??
-            '场次名称未提供'
+            (namesUnavailable ? '场次资料暂不可用' : '场次名称未提供')
           }}</strong>
           <status-badge :tone="sessionTones[s.statusCode]">{{
             sessionStatuses[s.statusCode]
           }}</status-badge>
         </div>
         <router-link
-          v-if="
-            links &&
-            result.serverStatus === 'pass' &&
-            s.statusCode === 'allocated' &&
-            activeSession(s.sessionId)
-          "
+          v-if="links && result.serverStatus === 'pass' && s.statusCode === 'allocated'"
           :to="{
             name: 'attendance',
             params: { activityId: result.activityId, sessionId: s.sessionId },
           }"
           class="text-button"
-          >进入本场次考勤</router-link
+          >查看本场考勤状态</router-link
         >
       </div>
       <div v-for="s in result.sessions" :key="s.id" class="result-session">
