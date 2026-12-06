@@ -178,7 +178,18 @@ it('本人账本按活动关联标题，查看详情以正式分录的场次 ID 
         myRegisteredAt: startAt,
       },
     ]),
-    page([entry]),
+    page([
+      {
+        ...entry,
+        attendanceSegments: [
+          {
+            checkInAt: '2026-12-05T05:09:38.419Z',
+            checkOutAt: '2026-12-05T05:40:40.167Z',
+            closeKind: 'check_out',
+          },
+        ],
+      },
+    ]),
     ok(fixture.data),
   ]);
   connectMember(
@@ -201,7 +212,15 @@ it('本人账本按活动关联标题，查看详情以正式分录的场次 ID 
     activityDetailsAvailable: true,
     hours: '0.52',
   });
+  expect(selected.attendanceSegments).toEqual([
+    {
+      checkInAt: '2026-12-05T05:09:38.419Z',
+      checkOutAt: '2026-12-05T05:40:40.167Z',
+      closeKind: 'check_out',
+    },
+  ]);
   expect(t.requests[2]?.path).toContain('activityId=' + activity);
+  expect(t.requests[2]?.path).toContain('entryKey=' + encodeURIComponent(entry.entryKey));
   expect(t.requests.every((request) => request.method === 'GET')).toBe(true);
 });
 

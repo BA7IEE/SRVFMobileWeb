@@ -218,6 +218,11 @@ export type QrCredential = {
   payload: string;
   validUntil: string;
 };
+export type LedgerAttendanceSegment = {
+  checkInAt: string;
+  checkOutAt: string;
+  closeKind: 'check_out' | 'early_departure_close' | 'adjusted';
+};
 export type ParticipationRecord = {
   id: string;
   title: string;
@@ -226,6 +231,7 @@ export type ParticipationRecord = {
   activityDetailsAvailable?: boolean;
   ledgerDate?: string;
   entryTypeCode?: string;
+  attendanceSegments?: LedgerAttendanceSegment[];
   status: 'pending' | 'recognized' | 'corrected';
   hours: string | null;
   points: string | null;

@@ -338,13 +338,15 @@ export function connectMember(
     submitFeedback: wire.submitFeedback,
   };
   type LedgerRow = Awaited<ReturnType<typeof wire.ledger>>['items'][number];
-  async function readLedger(activityId?: string, entryId?: string) {
+  async function readLedger(activityId?: string, entryId?: string, filterByEntry = false) {
     const rows: LedgerRow[] = [];
     for (let page = 1; ; page++) {
-      const ledger = await wire.ledger(activityId, page);
+      const ledger = await wire.ledger(activityId, page, filterByEntry ? entryId : undefined);
       if (ledger.page !== page) throw fail('contract-mismatch', '参与账本分页回执不一致');
       if (activityId && ledger.items.some((row) => row.activityId !== activityId))
         throw fail('contract-mismatch', '账本回执与当前活动不一致');
+      if (filterByEntry && ledger.items.some((row) => row.entryKey !== entryId))
+        throw fail('contract-mismatch', '账本回执与当前分录不一致');
       rows.push(...ledger.items);
       if (entryId && ledger.items.some((row) => row.entryKey === entryId)) return rows;
       if (ledger.page * ledger.pageSize >= ledger.total || !ledger.items.length) return rows;
@@ -364,6 +366,7 @@ export function connectMember(
       activityDetailsAvailable: Boolean(match),
       ledgerDate: row.ledgerDate,
       entryTypeCode: row.entryTypeCode,
+      attendanceSegments: row.attendanceSegments,
       status: 'recognized',
       hours: String(row.serviceHoursDelta),
       points: String(row.creditedPointsDelta),
@@ -393,7 +396,13 @@ export function connectMember(
   };
   ports.participation.getRecordDetail = async (id, activityId) => {
     const assertIdentity = captureIdentity();
-    const row = (await readLedger(activityId, id)).find((entry) => entry.entryKey === id);
+    // Old API versions reject the new detail filter. Keep the existing record readable.
+    const rows = await readLedger(activityId, id, true).catch((error) => {
+      if (appError(error).kind !== 'validation') throw error;
+      assertIdentity();
+      return readLedger(activityId, id);
+    });
+    const row = rows.find((entry) => entry.entryKey === id);
     assertIdentity();
     if (!row) throw fail('not-found', '未找到本人账本记录');
     const activity = await wire.getActivity(row.activityId).catch(() => undefined);

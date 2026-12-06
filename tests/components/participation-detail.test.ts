@@ -85,3 +85,35 @@ it('显示本人参与账本且不再读取退役的考勤单', async () => {
   expect(w.text()).not.toContain('审核通过的考勤记录');
   w.unmount();
 });
+
+it('工时详情显示同一笔入账的签到、签退与实际出勤间隔', async () => {
+  context.getRecordDetail.mockResolvedValue({
+    ...record('a'),
+    status: 'recognized',
+    source: 'official-ledger',
+    entryTypeCode: 'service_credit',
+    hours: '0.52',
+    attendanceSegments: [
+      {
+        checkInAt: '2026-12-05T05:09:38.419Z',
+        checkOutAt: '2026-12-05T05:40:40.167Z',
+        closeKind: 'check_out',
+      },
+    ],
+  });
+  const w = mount(ParticipationPage);
+  await flushPromises();
+  await w
+    .findAll('button')
+    .find((button) => button.text() === '查看详情')!
+    .trigger('click');
+  await flushPromises();
+  const detail = w.get('#participation-detail').text();
+  expect(detail).toContain('签到时间');
+  expect(detail).toContain('13:09:38');
+  expect(detail).toContain('签退时间');
+  expect(detail).toContain('13:40:40');
+  expect(detail).toContain('31 分 1 秒');
+  expect(detail).toContain('0.52 小时');
+  w.unmount();
+});

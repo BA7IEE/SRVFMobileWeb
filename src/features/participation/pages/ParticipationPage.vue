@@ -27,6 +27,19 @@ const ledgerTypes: Record<string, { key: 'hours' | 'points'; label: string }> = 
 function entryType(record: ParticipationRecord) {
   return record.entryTypeCode ? ledgerTypes[record.entryTypeCode] : undefined;
 }
+const punchTime = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai',
+  month: 'long',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hour12: false,
+});
+function elapsed(checkInAt: string, checkOutAt: string) {
+  const seconds = Math.floor((Date.parse(checkOutAt) - Date.parse(checkInAt)) / 1000);
+  return `${Math.floor(seconds / 60)} 分 ${seconds % 60} 秒`;
+}
 const groups = computed(() => {
   const visible = (data.value?.records ?? []).filter((record) => {
     if (view.value === 'all') return true;
@@ -202,6 +215,60 @@ onMounted(() => {
                         </div>
                       </template>
                     </dl>
+                    <div
+                      v-if="detail.data.value.entryTypeCode === 'service_credit'"
+                      class="record-attendance"
+                    >
+                      <h4>出勤时间 <small>北京时间</small></h4>
+                      <p
+                        v-if="!detail.data.value.attendanceSegments?.length"
+                        class="member-detail-meta"
+                      >
+                        这笔工时暂无可核对的签到、签退时间。
+                      </p>
+                      <dl
+                        v-for="(segment, index) in detail.data.value.attendanceSegments"
+                        :key="index"
+                        class="detail-values"
+                      >
+                        <div>
+                          <dt>
+                            {{ segment.closeKind === 'adjusted' ? '结算开始时间' : '签到时间' }}
+                          </dt>
+                          <dd>
+                            <time :datetime="segment.checkInAt">{{
+                              punchTime.format(new Date(segment.checkInAt))
+                            }}</time>
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>
+                            {{
+                              segment.closeKind === 'check_out'
+                                ? '签退时间'
+                                : segment.closeKind === 'early_departure_close'
+                                  ? '提前结束'
+                                  : '结算结束时间'
+                            }}
+                          </dt>
+                          <dd>
+                            <time :datetime="segment.checkOutAt">{{
+                              punchTime.format(new Date(segment.checkOutAt))
+                            }}</time>
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>出勤间隔</dt>
+                          <dd>{{ elapsed(segment.checkInAt, segment.checkOutAt) }}</dd>
+                        </div>
+                      </dl>
+                      <p
+                        v-if="detail.data.value.attendanceSegments?.length"
+                        class="member-detail-meta"
+                      >
+                        正式时长以上方结算值为准，跨日出勤按记账日入账。
+                      </p>
+                    </div>
                     <p class="member-detail-meta">
                       {{
                         detail.data.value.status === 'pending'
@@ -346,6 +413,24 @@ onMounted(() => {
 }
 .record-detail > button {
   justify-self: start;
+}
+.record-attendance {
+  display: grid;
+  gap: 6px;
+  padding-block: 8px;
+}
+.record-attendance h4 {
+  margin: 0;
+  font-size: 15px;
+}
+.record-attendance h4 small {
+  margin-inline-start: 4px;
+  color: var(--srvf-member-muted);
+  font-weight: 400;
+}
+.record-attendance dl + dl {
+  padding-top: 6px;
+  border-top: 1px solid var(--srvf-member-line);
 }
 .detail-values {
   display: grid;
