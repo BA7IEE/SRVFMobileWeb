@@ -1907,89 +1907,102 @@ h2 {
 
 .app-shell.has-tabs {
   background: var(--srvf-bg-surface);
+  color: var(--srvf-member-ink);
 }
-
+.has-tabs .app-top {
+  border-bottom-color: var(--srvf-member-line);
+}
 .has-tabs .app-header {
   height: 50px;
-  padding-inline: var(--srvf-space-md);
+  padding-inline: var(--srvf-member-gutter) calc(var(--srvf-member-gutter) - 6px);
 }
-
 .brand-sigil {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  width: 24px;
-  height: 26px;
+  position: relative;
+  width: 23px;
+  height: 18px;
   background: none;
 }
-
 .brand-sigil::before,
 .brand-sigil::after {
+  position: absolute;
+  top: 0;
+  left: 4px;
   content: '';
-  width: 6px;
-  height: 17px;
-  background: var(--srvf-red);
+  width: 7px;
+  height: 18px;
+  background: var(--srvf-member-red);
   transform: skew(-23deg);
 }
-
 .brand-sigil::after {
-  height: 12px;
-  align-self: end;
-  margin-bottom: 4px;
+  left: 13px;
+  top: 5px;
+  height: 13px;
 }
-
 .has-tabs .brand-wordmark {
-  font-size: 22px;
-  font-weight: 800;
-  font-style: italic;
-  letter-spacing: -0.055em;
+  color: var(--srvf-member-ink);
+  font:
+    italic 900 22px/1 Arial,
+    sans-serif;
+  letter-spacing: -1.8px;
 }
-
 .has-tabs .brand-wordmark span {
-  border-left: 1px solid var(--srvf-border-default);
-  padding-inline-start: 8px;
+  border-left: 1px solid var(--srvf-member-line);
+  padding-inline-start: 9px;
+  margin-inline-start: 9px;
   font-style: normal;
-  letter-spacing: normal;
+  font-weight: 650;
+  letter-spacing: 0.06em;
 }
-
 .notices-link {
   margin-inline-start: auto;
   font-size: 21px;
 }
-
 .has-tabs .bottom-tabs {
-  --van-tabbar-item-active-color: var(--srvf-red-deep);
+  border-top: 1px solid var(--srvf-member-line);
+  box-shadow: none;
+  --van-tabbar-height: 59px;
+  --van-tabbar-item-text-color: var(--srvf-member-muted);
+  --van-tabbar-item-active-color: var(--srvf-member-red);
 }
-
-.has-tabs .van-tabbar-item--active .van-tabbar-item__icon {
-  background: transparent;
+.has-tabs .van-tabbar-item {
   position: relative;
 }
-
-.has-tabs .van-tabbar-item--active .van-tabbar-item__icon::before {
+.has-tabs .van-tabbar-item__icon {
+  height: auto;
+  margin-bottom: 3px;
+  background: transparent;
+}
+.has-tabs .van-tabbar-item--active .van-tabbar-item__icon {
+  background: transparent;
+}
+.has-tabs .van-tabbar-item--active::before {
   position: absolute;
-  inset: 0 6px auto;
+  inset: 0 auto auto;
+  width: 25px;
   height: 2px;
   content: '';
   background: currentColor;
 }
-
 .member-topline {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
+  padding: 21px 0 16px;
 }
-
 .member-topline h1 {
-  color: var(--srvf-navy-deep);
+  color: var(--srvf-member-ink);
   font-size: 29px;
-  line-height: 1.15;
+  line-height: 1.3;
+  letter-spacing: -0.055em;
 }
-
 .member-topline small {
-  color: var(--srvf-fg-muted);
+  color: var(--srvf-member-muted);
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
+}
+.has-tabs .page {
+  padding-inline: var(--srvf-member-gutter);
+  padding-top: 0;
 }

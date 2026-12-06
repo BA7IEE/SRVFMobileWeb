@@ -10,7 +10,6 @@ import { appError } from '../../../shared/errors';
 import type { SelfProfile } from '../../../data/models';
 import CredentialPopup from '../../../shared/components/CredentialPopup.vue';
 import { onBackgroundCleanup, onSessionCleanup } from '../../../shared/storage';
-import { decimal } from '../../../shared/time';
 const mock = __MOCK__;
 const auth = useAuth();
 const home = getData().memberHome;
@@ -238,27 +237,38 @@ async function memberCode() {
         <p v-else-if="profileNote" class="muted">{{ profileNote }}</p>
       </div>
     </section>
-    <router-link to="/my/participation" class="identity-hours" aria-label="参与记录">
-      <div class="record-heading">
-        <span>参与记录</span><van-icon name="arrow" aria-hidden="true" />
-      </div>
+    <section class="identity-hours" aria-label="参与汇总">
       <div v-if="participation" class="record-totals">
         <div>
-          <small>正式时长</small><strong>{{ decimal(participation.hours, '小时') }}</strong>
+          <small>认定工时（小时）</small><strong>{{ participation.hours ?? '待认定' }}</strong>
         </div>
         <div>
-          <small>贡献值</small><strong>{{ decimal(participation.points, '分') }}</strong>
+          <small>贡献分（分）</small><strong>{{ participation.points ?? '待认定' }}</strong>
         </div>
       </div>
       <small v-else>{{ participationUnavailable ? '暂时无法读取汇总' : '正在读取汇总' }}</small>
-    </router-link>
+    </section>
+    <nav class="account-section" aria-labelledby="my-work">
+      <h2 id="my-work">我的队务</h2>
+      <div class="account-links">
+        <router-link to="/my/participation" aria-label="参与记录">
+          <van-icon name="records-o" aria-hidden="true" /><span>参与记录</span>
+        </router-link>
+        <router-link v-if="home" to="/my/notices">
+          <van-icon name="bell" aria-hidden="true" /><span>通知</span>
+          <small v-if="unread !== undefined">{{ unread ? `${unread} 条未读` : '全部已读' }}</small>
+        </router-link>
+      </div>
+    </nav>
     <nav class="account-section" aria-labelledby="account-records">
-      <h2 id="account-records">保险与证书</h2>
+      <h2 id="account-records">资料与保障</h2>
       <div class="account-links">
         <router-link to="/my/insurance" aria-label="我的保险"
-          ><span>我的保险</span><small>{{ insuranceSummary }}</small></router-link
+          ><van-icon name="shield-o" aria-hidden="true" /><span>我的保险</span
+          ><small>{{ insuranceSummary }}</small></router-link
         ><router-link v-if="home" to="/my/certificates" aria-label="我的证书"
-          ><span>我的证书</span><small>{{ certificateSummary }}</small></router-link
+          ><van-icon name="certificate" aria-hidden="true" /><span>我的证书</span
+          ><small>{{ certificateSummary }}</small></router-link
         >
       </div>
     </nav>
@@ -272,9 +282,7 @@ async function memberCode() {
     <nav v-if="home" class="account-section" aria-labelledby="account-team">
       <h2 id="account-team">队内信息</h2>
       <div class="account-links">
-        <router-link to="/my/notices"
-          >通知{{ unread === undefined ? '' : `（未读 ${unread}）` }}</router-link
-        ><router-link to="/my/contents">队内内容</router-link
+        <router-link to="/my/contents">队内内容</router-link
         ><router-link to="/my/team-join">入队进度</router-link>
       </div>
     </nav>
@@ -363,54 +371,43 @@ async function memberCode() {
 </template>
 <style scoped>
 .account-page {
-  gap: 16px;
+  gap: 0;
 }
 .member-identity {
   display: grid;
-  gap: 8px;
-  padding: 2px 0;
+  gap: 6px;
+  padding: 4px 0 17px;
 }
 .identity-hours {
-  display: grid;
-  gap: 12px;
-  padding: 13px 15px;
-  background: var(--srvf-duty-bg);
-  color: var(--srvf-text-on-inverse);
-  border-radius: 9px;
-}
-.record-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 14px;
-  font-weight: 650;
+  padding: 15px 0;
+  border-top: 2px solid var(--srvf-member-ink);
+  border-bottom: 1px solid var(--srvf-member-line);
 }
 .record-totals {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 12px;
 }
 .record-totals > div {
   display: grid;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
+  padding: 0 13px;
 }
 .record-totals > div + div {
-  border-left: 1px solid var(--srvf-duty-border);
-  padding-left: 12px;
+  border-left: 1px solid var(--srvf-member-line);
 }
 .identity-hours small {
-  font-size: 12px;
-  color: var(--srvf-duty-muted);
+  font-size: 13px;
+  color: var(--srvf-member-muted);
 }
 .identity-hours strong {
+  font: 650 30px/1 var(--srvf-member-digits);
   font-variant-numeric: tabular-nums;
-  font-size: 19px;
   overflow-wrap: anywhere;
 }
 .identity-layout {
   display: grid;
-  grid-template-columns: 54px minmax(0, 1fr);
+  grid-template-columns: 48px minmax(0, 1fr);
   gap: 13px;
   align-items: center;
 }
@@ -420,7 +417,7 @@ async function memberCode() {
   gap: 2px;
 }
 .identity-copy h2 {
-  font-size: 23px;
+  font-size: 21px;
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
@@ -433,14 +430,14 @@ async function memberCode() {
   font-size: 13px;
 }
 .avatar {
-  width: 54px;
-  height: 54px;
+  width: 48px;
+  height: 48px;
   display: grid;
   place-items: center;
-  background: var(--srvf-navy-tint);
-  color: var(--srvf-navy-deep);
-  border-radius: 50%;
-  font-size: 23px;
+  background: var(--srvf-member-ink);
+  color: var(--srvf-text-on-inverse);
+  border-radius: 9px;
+  font-size: 21px;
   font-weight: 750;
 }
 .avatar-photo {
@@ -453,11 +450,14 @@ async function memberCode() {
 .identity-meta:empty {
   display: none;
 }
+.account-section {
+  margin-top: 17px;
+}
 .account-section > h2 {
   padding: 0 0 7px;
-  border-bottom: 1px solid var(--srvf-border-default);
-  color: var(--srvf-navy-deep);
-  font-size: 16px;
+  border-bottom: 1px solid var(--srvf-member-line);
+  color: var(--srvf-member-ink);
+  font-size: 18px;
 }
 .account-links {
   display: grid;
@@ -466,7 +466,7 @@ async function memberCode() {
 .account-links > button {
   justify-self: stretch;
   width: 100%;
-  min-height: 46px;
+  min-height: 56px;
   padding: 6px 0;
   color: var(--srvf-fg-default);
   font-size: var(--srvf-text-base);
@@ -480,6 +480,22 @@ async function memberCode() {
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: var(--srvf-space-sm);
   align-items: center;
+}
+.account-links > a:has(.van-icon) {
+  grid-template-columns: 24px minmax(0, 1fr) 9px;
+  column-gap: 10px;
+}
+.account-links > a > .van-icon {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  font-size: 20px;
+}
+.account-links > a:has(.van-icon) > span,
+.account-links > a:has(.van-icon) > small {
+  grid-column: 2;
+}
+.account-links > a:has(.van-icon)::after {
+  grid-column: 3;
 }
 .account-links > a > span {
   font-weight: 620;
@@ -520,6 +536,6 @@ async function memberCode() {
   color: var(--srvf-fg-muted);
 }
 .logout-button {
-  margin-top: var(--srvf-space-xs);
+  margin-top: 16px;
 }
 </style>

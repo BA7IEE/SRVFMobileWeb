@@ -147,26 +147,43 @@ const phases = {
 };
 const calendarLabel = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'Asia/Shanghai',
-  month: 'numeric',
+  weekday: 'short',
   day: 'numeric',
 });
 function dateParts(value: string) {
   const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return { month: '', day: '待定' };
-  const [month, day] = calendarLabel.formatToParts(date).filter((part) => part.type !== 'literal');
-  return { month: month?.value + '月', day: day?.value };
+  if (!Number.isFinite(date.getTime())) return { weekday: '', day: '待定' };
+  const parts = calendarLabel.formatToParts(date);
+  return {
+    weekday: parts.find((part) => part.type === 'weekday')?.value,
+    day: parts.find((part) => part.type === 'day')?.value,
+  };
 }
 </script>
 <template>
   <div class="page activities-page">
     <div class="member-topline"><h1>找活动</h1></div>
     <section class="filter-panel" aria-label="活动筛选">
-      <label v-if="!h5 || !available" class="discovery-search">
+      <div v-if="!h5 || !available" class="discovery-search">
         <van-icon name="search" aria-hidden="true" />
         <input v-model="keyword" aria-label="搜索活动" type="search" placeholder="搜索活动" />
-      </label>
+        <button
+          v-if="keyword"
+          class="clear-query"
+          type="button"
+          aria-label="清除搜索"
+          @click="keyword = ''"
+        >
+          <van-icon name="cross" aria-hidden="true" />
+        </button>
+      </div>
       <div class="discovery-filters">
-        <select v-if="!h5 || !available" v-model="type" aria-label="活动类型">
+        <select
+          v-if="!h5 || !available"
+          v-model="type"
+          :class="{ selected: type }"
+          aria-label="活动类型"
+        >
           <option value="">全部类型</option>
           <option v-for="[code, label] in typeOptions" :key="code" :value="code">
             {{ label }}
@@ -198,8 +215,8 @@ function dateParts(value: string) {
             :to="{ name: 'activity', params: { activityId: a.id } }"
             class="activity-card"
             ><div class="event-date" aria-hidden="true">
-              <span class="event-month">{{ dateParts(a.startAt).month }}</span>
               <strong>{{ dateParts(a.startAt).day }}</strong>
+              <span class="event-month">{{ dateParts(a.startAt).weekday }}</span>
             </div>
             <div class="event-body">
               <div class="event-topline">
@@ -212,8 +229,10 @@ function dateParts(value: string) {
               </div>
               <h2>{{ a.title }}</h2>
               <div class="event-facts">
-                <time :datetime="a.startAt">{{ beijing(a.startAt) }}</time>
-                <p v-if="a.location">{{ a.location }}</p>
+                <p>
+                  <time :datetime="a.startAt">{{ beijing(a.startAt) }}</time>
+                  <span v-if="a.location"> · {{ a.location }}</span>
+                </p>
               </div>
             </div>
             <van-icon name="arrow" class="activity-arrow" aria-hidden="true" />
@@ -241,7 +260,7 @@ function dateParts(value: string) {
 
 <style scoped>
 .activities-page {
-  gap: 15px;
+  gap: 0;
 }
 .filter-panel {
   gap: 8px;
@@ -250,14 +269,14 @@ function dateParts(value: string) {
 }
 .discovery-search {
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr);
+  grid-template-columns: 20px minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
   padding: 0 12px;
-  border: 1px solid var(--srvf-border-default);
+  border: 1px solid var(--srvf-member-line);
   border-radius: 7px;
   color: var(--srvf-fg-muted);
-  background: var(--srvf-bg-subtle);
+  background: var(--srvf-member-field);
 }
 .discovery-search:focus-within {
   box-shadow: var(--srvf-focus-ring);
@@ -270,9 +289,19 @@ function dateParts(value: string) {
   border: 0;
   box-shadow: none;
 }
-.discovery-filters {
+.clear-query {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  margin-inline-end: -8px;
+  border: 0;
+  background: transparent;
+  color: var(--srvf-member-muted);
+}
+.discovery-filters {
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 .discovery-filters select,
@@ -280,23 +309,28 @@ function dateParts(value: string) {
   width: auto;
   max-width: 100%;
   min-height: 44px;
-  border: 1px solid var(--srvf-border-default);
+  border: 1px solid var(--srvf-member-line);
   border-radius: 6px;
-  color: var(--srvf-navy-deep);
+  color: var(--srvf-member-ink);
   background-color: var(--srvf-bg-surface);
   font-size: 14px;
 }
 .discovery-filters select {
-  width: 100%;
+  width: auto;
   min-width: 0;
+  max-width: min(100%, 10em);
 }
 .available-filter {
   padding: 0 10px;
 }
-.available-filter.selected {
-  grid-column: 1 / -1;
-  justify-self: start;
-  background: var(--srvf-navy-deep);
+.available-filter input {
+  width: 15px;
+  height: 15px;
+  min-height: 15px;
+}
+.discovery-filters .selected {
+  background-color: var(--srvf-member-ink);
+  --srvf-fg-muted: var(--srvf-text-on-inverse);
   color: var(--srvf-text-on-inverse);
 }
 .activity-board {
@@ -304,7 +338,8 @@ function dateParts(value: string) {
 }
 .board-heading {
   align-items: baseline;
-  padding: 2px 0;
+  margin: 16px 0 0;
+  padding: 2px 0 4px;
 }
 .board-heading h2 {
   font-size: 18px;
@@ -313,27 +348,42 @@ function dateParts(value: string) {
   gap: 0;
 }
 .activity-card {
-  grid-template-columns: 42px minmax(0, 1fr) 12px;
+  grid-template-columns: 44px minmax(0, 1fr) 12px;
   gap: 12px;
   padding: 13px 0;
   border: 0;
-  border-top: 1px solid var(--srvf-border-default);
+  border-top: 1px solid var(--srvf-member-line);
   border-radius: 0;
   box-shadow: none;
   align-items: start;
 }
 .activity-card:last-child {
-  border-bottom: 1px solid var(--srvf-border-default);
+  border-bottom: 1px solid var(--srvf-member-line);
 }
 .event-date {
   padding: 5px 0;
   align-content: center;
   border: 0;
   border-radius: 5px;
-  background: var(--srvf-bg-subtle);
+  background: var(--srvf-member-field);
 }
 .event-date strong {
-  font-size: 22px;
+  font: 650 23px/1.05 var(--srvf-member-digits);
+}
+.event-topline :deep(.status-badge) {
+  min-height: 0;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--srvf-member-badge);
+  color: var(--srvf-member-muted);
+}
+.event-topline :deep(.status-badge[data-tone='success']) {
+  color: var(--srvf-member-green);
+  background: var(--srvf-member-mint);
+}
+.event-topline :deep(.status-badge .status-dot) {
+  display: none;
 }
 .event-body {
   gap: 3px;
@@ -356,7 +406,7 @@ function dateParts(value: string) {
 }
 .event-facts time,
 .event-facts p {
-  display: block;
+  display: inline;
   color: var(--srvf-fg-muted);
   font-size: 13px;
 }

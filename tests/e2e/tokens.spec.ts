@@ -19,7 +19,7 @@ test('SRVF tokens 在按钮、Tab、焦点和 Teleport 弹层中生效', async (
   await expect(page.locator('.qr-image')).toHaveAttribute('src', /^blob:/);
   await page.getByRole('button', { name: '关闭二维码', exact: true }).click();
   await login(page);
-  await expect(page.locator('.van-tabbar-item--active')).toHaveCSS('color', 'rgb(154, 0, 20)');
+  await expect(page.locator('.van-tabbar-item--active')).toHaveCSS('color', 'rgb(183, 55, 43)');
   const requests = await page.evaluate(() =>
     performance.getEntriesByType('resource').map((r) => r.name),
   );
