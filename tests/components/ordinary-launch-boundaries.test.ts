@@ -149,6 +149,62 @@ function pending<T>() {
   });
   return { promise, resolve };
 }
+it('本人账本按活动关联标题，查看详情以正式分录的场次 ID 取名', async () => {
+  const session = fixture.data.sessions[1]!;
+  const entry = {
+    entryKey: 'ledger/volunteer/entry',
+    activityId: activity,
+    sessionId: session.id,
+    entryTypeCode: 'service_credit',
+    ledgerDate: '2026-12-05',
+    serviceHoursDelta: 0.52,
+    recognizedPointsDelta: 0,
+    creditedPointsDelta: 0,
+    cappedOutPointsDelta: 0,
+  };
+  const t = new FakeTransport([
+    page([entry]),
+    page([
+      {
+        activityId: activity,
+        title,
+        activityTypeCode: fixture.data.activityTypeCode,
+        statusCode: 'published',
+        startAt,
+        endAt,
+        location: '集合点',
+        myRegistrationId: registration,
+        myRegistrationStatusCode: 'pass',
+        myRegisteredAt: startAt,
+      },
+    ]),
+    page([entry]),
+    ok(fixture.data),
+  ]);
+  connectMember(
+    ports,
+    createWire(t, () => 'synthetic'),
+  );
+  const records = await ports.participation.listRecords();
+  expect(records).toMatchObject([
+    {
+      title,
+      activityId: activity,
+      ledgerDate: '2026-12-05',
+      hours: '0.52',
+      entryTypeCode: 'service_credit',
+    },
+  ]);
+  const selected = await ports.participation.getRecordDetail(entry.entryKey, activity);
+  expect(selected).toMatchObject({
+    session: session.name,
+    activityDetailsAvailable: true,
+    hours: '0.52',
+  });
+  expect(t.requests[2]?.path).toContain('activityId=' + activity);
+  expect(t.requests.every((request) => request.method === 'GET')).toBe(true);
+});
+
 describe('我的活动逐场读回', () => {
   it.each([true, false])('详情取消，展开及收起跳过该报名，另有有效记录：%s', async (hasOther) => {
     const start = new Date(Date.now() + 60000).toISOString();

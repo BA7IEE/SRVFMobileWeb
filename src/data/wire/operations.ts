@@ -495,7 +495,9 @@ export function createWire(
           if (!validDate(o.ledgerDate)) throw fail('contract-mismatch', '账本业务日无效');
           return {
             entryKey: text(o.entryKey),
-            activityId: text(o.activityId),
+            activityId: pathId(text(o.activityId)),
+            sessionId: pathId(text(o.sessionId)),
+            entryTypeCode: text(o.entryTypeCode),
             ledgerDate: o.ledgerDate,
             serviceHoursDelta: finite(o.serviceHoursDelta),
             recognizedPointsDelta: finite(o.recognizedPointsDelta),

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue';
+import { RouterLink } from 'vue-router';
 import { getData } from '../../../data';
 import { useResource } from '../../../shared/composables/resource';
 import { decimal } from '../../../shared/time';
@@ -11,36 +12,64 @@ const { data, loading, error, load } = useResource(async () => ({
   records: await getData().participation.listRecords(),
 }));
 const mock = __MOCK__;
-const h5 = __H5__;
 const views = [
   { key: 'all', label: '全部参与' },
   { key: 'hours', label: '服务工时' },
   { key: 'points', label: '贡献分' },
 ] as const;
 const view = ref<(typeof views)[number]['key']>('all');
-const rows = computed(() =>
-  (data.value?.records ?? []).filter((record) => {
+const ledgerTypes: Record<string, { key: 'hours' | 'points'; label: string }> = {
+  service_credit: { key: 'hours', label: '工时入账' },
+  service_reversal: { key: 'hours', label: '工时冲回' },
+  contribution_credit: { key: 'points', label: '贡献分入账' },
+  contribution_reversal: { key: 'points', label: '贡献分冲回' },
+};
+function entryType(record: ParticipationRecord) {
+  return record.entryTypeCode ? ledgerTypes[record.entryTypeCode] : undefined;
+}
+const groups = computed(() => {
+  const visible = (data.value?.records ?? []).filter((record) => {
     if (view.value === 'all') return true;
-    return record.status !== 'pending' && record[view.value] !== null;
-  }),
-);
+    const category = entryType(record);
+    return (
+      record.status !== 'pending' &&
+      (category ? category.key === view.value : record[view.value] !== null)
+    );
+  });
+  const grouped = new Map<string, ParticipationRecord[]>();
+  for (const record of visible) {
+    const key = record.activityId ?? record.id;
+    const group = grouped.get(key);
+    if (group) group.push(record);
+    else grouped.set(key, [record]);
+  }
+  return [...grouped].map(([key, records]) => ({ key, title: records[0]!.title, records }));
+});
 const selected = ref<ParticipationRecord>();
 const detail = useResource(() =>
   selected.value
-    ? getData().participation.getRecordDetail(selected.value.id)
+    ? getData().participation.getRecordDetail(selected.value.id, selected.value.activityId)
     : Promise.resolve(undefined),
 );
-const detailHeading = ref<HTMLElement>();
-async function openDetail(record: ParticipationRecord) {
+const page = ref<HTMLElement>();
+let recordTrigger: HTMLButtonElement | undefined;
+async function openDetail(record: ParticipationRecord, event: MouseEvent) {
+  if (selected.value?.id === record.id) {
+    closeDetail(true);
+    return;
+  }
   detail.cancel();
+  recordTrigger = event.currentTarget as HTMLButtonElement;
   selected.value = record;
   void detail.load();
   await nextTick();
-  detailHeading.value?.focus();
+  page.value?.querySelector<HTMLElement>('#participation-detail h3')?.focus();
 }
-function closeDetail() {
+function closeDetail(restoreFocus = false) {
   selected.value = undefined;
   detail.cancel();
+  if (restoreFocus) recordTrigger?.focus();
+  recordTrigger = undefined;
 }
 function selectView(key: (typeof views)[number]['key']) {
   if (view.value === key) return;
@@ -52,7 +81,7 @@ onMounted(() => {
 });
 </script>
 <template>
-  <div class="page member-detail-page participation-page">
+  <div ref="page" class="page member-detail-page participation-page">
     <div class="member-detail-head"><h1>我的参与记录</h1></div>
     <page-state :loading="loading" :error="error" @retry="load">
       <template v-if="data">
@@ -86,68 +115,122 @@ onMounted(() => {
             </div>
           </div>
         </section>
-        <page-state :empty="!rows.length" empty-text="暂无此类参与记录">
-          <h2 v-if="h5" class="ledger-title">参与账本</h2>
-          <article v-for="r in rows" :key="r.id" class="record-row">
-            <div class="record-main">
-              <h2>{{ h5 && r.session ? r.session : r.title }}</h2>
-              <p v-if="!h5 && r.session" class="member-detail-meta">{{ r.session }}</p>
-              <status-badge :tone="r.status === 'pending' ? 'pending' : 'success'">{{
-                r.status === 'pending'
-                  ? '待认定'
-                  : r.status === 'corrected'
-                    ? '更正后结果'
-                    : '已认定'
-              }}</status-badge>
-              <p v-if="r.historical" class="member-detail-meta">仅显示本人历史摘要。</p>
-            </div>
-            <div class="record-values" v-if="r.status !== 'pending'">
-              <strong v-if="view !== 'points'">{{ decimal(r.hours, '小时') }}</strong>
-              <span v-if="view !== 'hours'">{{ decimal(r.points, '分') }}</span>
-            </div>
-            <button
-              type="button"
-              class="text-button record-open"
-              :aria-expanded="selected?.id === r.id"
-              :aria-controls="selected?.id === r.id ? 'participation-detail' : undefined"
-              @click="openDetail(r)"
-            >
-              查看记录说明
-            </button>
-          </article>
-        </page-state>
-        <section v-if="selected" id="participation-detail" class="member-block record-detail">
-          <h2 ref="detailHeading" tabindex="-1">{{ selected.title }} · 记录说明</h2>
-          <p class="member-detail-meta">{{ selected.session }}</p>
-          <page-state
-            :loading="detail.loading.value"
-            :error="detail.error.value"
-            @retry="detail.load"
-          >
-            <template v-if="detail.data.value">
-              <dl class="detail-values" v-if="detail.data.value.status !== 'pending'">
-                <div>
-                  <dt>正式时长</dt>
-                  <dd>{{ decimal(detail.data.value.hours, '小时') }}</dd>
+        <page-state :empty="!groups.length" empty-text="暂无此类参与记录">
+          <section v-for="group in groups" :key="group.key" class="ledger-group">
+            <h2>{{ group.title }}</h2>
+            <template v-for="r in group.records" :key="r.id">
+              <article class="record-row">
+                <div class="record-main">
+                  <p v-if="r.ledgerDate || r.session" class="member-detail-meta">
+                    {{ r.ledgerDate || r.session }}
+                  </p>
+                  <status-badge :tone="r.status === 'pending' ? 'pending' : 'success'">{{
+                    r.status === 'pending'
+                      ? '待认定'
+                      : r.status === 'corrected'
+                        ? '更正后结果'
+                        : (entryType(r)?.label ?? '已认定')
+                  }}</status-badge>
+                  <p v-if="r.historical" class="member-detail-meta">仅显示本人历史摘要。</p>
                 </div>
-                <div>
-                  <dt>贡献净额</dt>
-                  <dd>{{ decimal(detail.data.value.points, '分') }}</dd>
+                <div v-if="r.status !== 'pending'" class="record-values">
+                  <strong
+                    v-if="entryType(r)?.key === 'hours' || (!entryType(r) && view !== 'points')"
+                  >
+                    {{ decimal(r.hours, '小时') }}
+                  </strong>
+                  <strong
+                    v-if="entryType(r)?.key === 'points' || (!entryType(r) && view !== 'hours')"
+                  >
+                    {{ decimal(r.points, '分') }}
+                  </strong>
                 </div>
-              </dl>
-              <p class="member-detail-meta">
-                {{
-                  detail.data.value.status === 'pending'
-                    ? '正在处理，没有结果不表示零小时。'
-                    : !mock
-                      ? '本条来自本人已生效的账本分录。'
-                      : '当前为演示认定结果，正式结果需以接通后的记录为准。'
-                }}
-              </p>
+                <button
+                  type="button"
+                  class="text-button record-open"
+                  :aria-expanded="selected?.id === r.id"
+                  :aria-controls="selected?.id === r.id ? 'participation-detail' : undefined"
+                  @click="openDetail(r, $event)"
+                >
+                  查看详情
+                </button>
+              </article>
+              <section
+                v-if="selected?.id === r.id"
+                id="participation-detail"
+                class="member-block record-detail"
+                aria-labelledby="record-detail-title"
+              >
+                <h3 id="record-detail-title" tabindex="-1">参与记录详情</h3>
+                <page-state
+                  :loading="detail.loading.value"
+                  :error="detail.error.value"
+                  @retry="detail.load"
+                >
+                  <template v-if="detail.data.value">
+                    <dl class="detail-values">
+                      <div>
+                        <dt>活动</dt>
+                        <dd>
+                          {{
+                            detail.data.value.activityDetailsAvailable === false
+                              ? r.title
+                              : detail.data.value.title
+                          }}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>场次</dt>
+                        <dd>{{ detail.data.value.session || '场次名称暂不可读' }}</dd>
+                      </div>
+                      <div v-if="detail.data.value.ledgerDate">
+                        <dt>记账日</dt>
+                        <dd>{{ detail.data.value.ledgerDate }}</dd>
+                      </div>
+                      <div v-if="entryType(detail.data.value)">
+                        <dt>记账类型</dt>
+                        <dd>{{ entryType(detail.data.value)?.label }}</dd>
+                      </div>
+                      <template v-if="detail.data.value.status !== 'pending'">
+                        <div>
+                          <dt>正式时长</dt>
+                          <dd>{{ decimal(detail.data.value.hours, '小时') }}</dd>
+                        </div>
+                        <div>
+                          <dt>贡献净额</dt>
+                          <dd>{{ decimal(detail.data.value.points, '分') }}</dd>
+                        </div>
+                      </template>
+                    </dl>
+                    <p class="member-detail-meta">
+                      {{
+                        detail.data.value.status === 'pending'
+                          ? '正在处理，没有结果不表示零小时。'
+                          : !mock
+                            ? '本条来自本人已生效的账本分录。'
+                            : '当前为演示认定结果，正式结果需以接通后的记录为准。'
+                      }}
+                    </p>
+                    <router-link
+                      v-if="
+                        detail.data.value.activityDetailsAvailable && detail.data.value.activityId
+                      "
+                      :to="{
+                        name: 'activity',
+                        params: { activityId: detail.data.value.activityId },
+                      }"
+                      class="text-button"
+                      >打开活动详情</router-link
+                    >
+                  </template>
+                </page-state>
+                <button type="button" class="text-button record-close" @click="closeDetail(true)">
+                  关闭详情
+                </button>
+              </section>
             </template>
-          </page-state>
-          <button type="button" class="text-button" @click="closeDetail">关闭说明</button>
-        </section>
+          </section>
+        </page-state>
       </template>
     </page-state>
   </div>
@@ -186,7 +269,7 @@ onMounted(() => {
   background: var(--srvf-member-field);
 }
 .record-summary h2,
-.ledger-title {
+.ledger-group h2 {
   font-size: 18px;
 }
 .summary-totals {
@@ -211,25 +294,26 @@ onMounted(() => {
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.ledger-title {
-  margin-top: 3px;
+.ledger-group {
+  min-width: 0;
+  margin-top: 5px;
+}
+.ledger-group h2 {
+  padding-bottom: 6px;
+  overflow-wrap: anywhere;
 }
 .record-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0 9px;
   align-items: start;
-  padding: 10px 0 3px;
+  padding: 8px 0 2px;
   border-top: 1px solid var(--srvf-member-line);
 }
 .record-main {
   display: grid;
   gap: 4px;
   justify-items: start;
-}
-.record-main h2 {
-  font-size: 16px;
-  overflow-wrap: anywhere;
 }
 .record-values {
   display: grid;
@@ -243,11 +327,19 @@ onMounted(() => {
 .record-open {
   grid-column: 1 / -1;
   justify-self: start;
-  font-size: 13px;
+  font-size: 14px;
 }
-.record-detail {
+.participation-page .record-detail {
   display: grid;
   align-items: start;
+  margin-bottom: 12px;
+  padding: 12px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--srvf-member-field);
+}
+.record-detail h3 {
+  font-size: 17px;
 }
 .record-detail h2 {
   overflow-wrap: anywhere;
@@ -261,12 +353,19 @@ onMounted(() => {
   margin: 0;
 }
 .detail-values div {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr);
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--srvf-member-line);
+}
+.detail-values dt {
+  color: var(--srvf-member-muted);
+  font-size: 14px;
 }
 .detail-values dd {
   margin: 0;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 </style>

@@ -258,6 +258,8 @@ describe('固定读取与命令补充切片', () => {
             entryKey: 'entry-test',
             activityId: 'activity-test',
             ledgerDate: '2026-11-15',
+            sessionId: 'session-1',
+            entryTypeCode: 'service_reversal',
             serviceHoursDelta: -1.25,
             recognizedPointsDelta: -1,
             creditedPointsDelta: -1,

@@ -106,7 +106,7 @@ export type Ports = {
   participation: {
     getSummary(): Promise<M.ParticipationSummary>;
     listRecords(): Promise<M.ParticipationRecord[]>;
-    getRecordDetail(id: string): Promise<M.ParticipationRecord>;
+    getRecordDetail(id: string, activityId?: string): Promise<M.ParticipationRecord>;
   };
   memberHome?: {
     listCertificates(page?: number): Promise<M.PageResult<M.CertificateRecord>>;

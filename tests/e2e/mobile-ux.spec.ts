@@ -208,12 +208,12 @@ test('13个主页面：三种职责下等待业务内容，末条记录和主要
   await expect(
     page.getByRole('heading', { name: '正式认定汇总（演示）', exact: true }),
   ).toBeVisible();
-  const lastRecord = page.getByRole('button', { name: '查看记录说明', exact: true }).last();
+  const lastRecord = page.getByRole('button', { name: '查看详情', exact: true }).last();
   await lastRecord.scrollIntoViewIfNeeded();
   await expect(lastRecord).toBeInViewport({ ratio: 1 });
   await lastRecord.click();
-  await expect(page.getByRole('button', { name: '关闭说明', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: '关闭说明', exact: true }).click();
+  await expect(page.getByRole('button', { name: '关闭详情', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '关闭详情', exact: true }).click();
   await page.goto('/#/my/insurance');
   await expect(page.getByRole('heading', { name: '队伍统一保险', exact: true })).toBeVisible();
   await clickable(page, '删除登记');

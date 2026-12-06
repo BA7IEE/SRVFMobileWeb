@@ -92,7 +92,7 @@ test('05 签到 → 重复扫 → 最短时段 → 推时钟 → 签退', async 
   await expect(page.getByText('本场有考勤记录，正式时长以参与记录为准。')).toBeVisible();
   await page.getByRole('link', { name: '查看参与记录' }).click();
   await expect(page).toHaveURL(/#\/my\/participation$/);
-  const record = page.getByRole('article').filter({
+  const record = page.locator('.ledger-group').filter({
     has: page.getByRole('heading', { name: '周末应急救护公益培训', exact: true }),
   });
   await expect(record.getByText('上午场', { exact: true })).toBeVisible();

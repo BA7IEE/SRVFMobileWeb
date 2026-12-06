@@ -222,6 +222,10 @@ export type ParticipationRecord = {
   id: string;
   title: string;
   session: string;
+  activityId?: string;
+  activityDetailsAvailable?: boolean;
+  ledgerDate?: string;
+  entryTypeCode?: string;
   status: 'pending' | 'recognized' | 'corrected';
   hours: string | null;
   points: string | null;

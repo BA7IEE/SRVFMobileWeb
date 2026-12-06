@@ -40,7 +40,7 @@ it('记录说明读取失败可显式重试，不吞错误或显示成空记录'
   await flushPromises();
   await w
     .findAll('button')
-    .find((x) => x.text() === '查看记录说明')!
+    .find((x) => x.text() === '查看详情')!
     .trigger('click');
   await flushPromises();
   expect(w.get('#participation-detail [role="alert"]').text()).toContain('演示读取失败');
@@ -62,7 +62,7 @@ it('快速查看下一条、关闭或离页后，晚到的旧说明不覆盖当�
     .mockResolvedValueOnce({ ...record('b'), status: 'recognized' });
   const w = mount(ParticipationPage);
   await flushPromises();
-  const buttons = w.findAll('button').filter((x) => x.text() === '查看记录说明');
+  const buttons = w.findAll('button').filter((x) => x.text() === '查看详情');
   await buttons[0]!.trigger('click');
   await buttons[1]!.trigger('click');
   await flushPromises();
@@ -70,7 +70,7 @@ it('快速查看下一条、关闭或离页后，晚到的旧说明不覆盖当�
   await flushPromises();
   expect(w.get('#participation-detail').text()).toContain('演示活动 b');
   expect(w.get('#participation-detail').text()).toContain('当前为演示认定结果');
-  await w.get('#participation-detail .text-button').trigger('click');
+  await w.get('#participation-detail .record-close').trigger('click');
   expect(w.find('#participation-detail').exists()).toBe(false);
   w.unmount();
 });
