@@ -2006,3 +2006,72 @@ h2 {
   padding-inline: var(--srvf-member-gutter);
   padding-top: 0;
 }
+
+.app-shell:has(.member-detail-page) {
+  background: var(--srvf-bg-surface);
+  color: var(--srvf-member-ink);
+}
+.app-shell:has(.member-detail-page) .app-top {
+  border-bottom-color: var(--srvf-member-line);
+}
+.app-shell:has(.member-detail-page) .app-header {
+  height: 50px;
+}
+.page.member-detail-page {
+  padding-inline: var(--srvf-member-gutter);
+  padding-top: 0;
+  gap: 16px;
+}
+.member-detail-head {
+  display: grid;
+  gap: 7px;
+  padding: 21px 0 16px;
+  border-bottom: 1px solid var(--srvf-member-line);
+}
+.member-detail-head h1 {
+  color: var(--srvf-member-ink);
+  font-size: 29px;
+  font-weight: 750;
+  line-height: 1.27;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+.member-detail-head p,
+.member-detail-meta {
+  color: var(--srvf-member-muted);
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.member-detail-page .member-block {
+  padding: 13px 0 0;
+  border: 0;
+  border-top: 1px solid var(--srvf-member-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  gap: 8px;
+}
+.member-block h2 {
+  font-size: 18px;
+}
+.member-detail-page .member-action {
+  min-height: 46px;
+  border-radius: 7px;
+  font-size: 16px;
+  font-weight: 650;
+  --van-button-primary-background: var(--srvf-member-red);
+  --van-button-primary-border-color: var(--srvf-member-red);
+}
+.member-detail-page .status-badge {
+  min-height: 0;
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 4px;
+  color: var(--srvf-member-muted);
+  background: var(--srvf-member-badge);
+}
+.member-detail-page .status-badge[data-tone='success'] {
+  color: var(--srvf-member-green);
+  background: var(--srvf-member-mint);
+}
