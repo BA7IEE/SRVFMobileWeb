@@ -291,10 +291,7 @@ const example = mock
             <li>
               <strong>工时认定</strong>
               <p v-if="hasPastAttendance">本场有考勤记录，正式时长以参与记录为准。</p>
-              <router-link
-                v-if="!mock || hasPastAttendance"
-                class="text-button"
-                to="/my/participation"
+              <router-link v-if="hasPastAttendance" class="text-button" to="/my/participation"
                 >查看参与记录</router-link
               >
             </li>
