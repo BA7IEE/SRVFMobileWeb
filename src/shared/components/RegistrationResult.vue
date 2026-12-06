@@ -3,7 +3,8 @@ import type { RegistrationResult } from '../../data/models';
 import StatusBadge from './StatusBadge.vue';
 defineProps<{
   result: RegistrationResult;
-  activitySessions?: readonly { id: string; name: string }[];
+  activitySessions?: readonly { id: string; name: string; startAt?: string; endAt?: string }[];
+  namesUnavailable?: boolean;
   links?: boolean;
   compact?: boolean;
   showEmpty?: boolean;
@@ -74,12 +75,21 @@ const sessionTones = {
         <div class="result-session-main">
           <strong>{{
             activitySessions?.find((session) => session.id === s.sessionId)?.name ??
-            `场次 ${s.sessionId}`
+            (namesUnavailable ? '场次资料暂不可用' : '场次名称未提供')
           }}</strong>
           <status-badge :tone="sessionTones[s.statusCode]">{{
             sessionStatuses[s.statusCode]
           }}</status-badge>
         </div>
+        <router-link
+          v-if="links && result.serverStatus === 'pass' && s.statusCode === 'allocated'"
+          :to="{
+            name: 'attendance',
+            params: { activityId: result.activityId, sessionId: s.sessionId },
+          }"
+          class="text-button"
+          >查看本场考勤状态</router-link
+        >
       </div>
       <div v-for="s in result.sessions" :key="s.id" class="result-session">
         <div class="result-session-main">

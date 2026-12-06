@@ -184,11 +184,10 @@ function share() {
 }
 </script>
 <template>
-  <div class="page">
+  <div class="page member-detail-page activity-detail-page">
     <page-state :loading="loading" :error="error" @retry="load"
       ><template v-if="data">
-        <section class="detail-hero" aria-labelledby="activity-detail-title">
-          <h1 id="activity-detail-title">{{ data.activity.title }}</h1>
+        <section class="member-detail-head" aria-labelledby="activity-detail-title">
           <div class="detail-kicker">
             <span class="detail-type">{{
               activityTypeLabel(data.activity.type)
@@ -202,6 +201,8 @@ function share() {
               }[displayedPhase]
             }}</status-badge>
           </div>
+          <h1 id="activity-detail-title">{{ data.activity.title }}</h1>
+          <p v-if="data.activity.summary" class="member-detail-meta">{{ data.activity.summary }}</p>
           <p v-if="singleAttendance" class="session-status">
             <status-badge tone="success">已录取</status-badge> {{ singleAttendance.name }}
           </p>
@@ -214,6 +215,9 @@ function share() {
             :result="{ ...data.result, sessions: [], sessionResults: undefined }"
             compact
           />
+        </section>
+        <section class="activity-plan" aria-label="集合安排">
+          <h2>集合安排</h2>
           <dl class="hero-facts">
             <div>
               <dt>时间</dt>
@@ -233,13 +237,18 @@ function share() {
           </dl>
           <div class="detail-primary">
             <template v-if="singleAttendance">
-              <van-button block type="primary" :to="attendanceRoute(singleAttendance.id)"
+              <van-button
+                block
+                class="member-action"
+                type="primary"
+                :to="attendanceRoute(singleAttendance.id)"
                 >进入现场考勤</van-button
               >
             </template>
             <template v-else-if="attendanceSessions.length">
               <van-button
                 block
+                class="member-action"
                 type="primary"
                 aria-controls="attendance-sessions"
                 :aria-expanded="showAttendanceSessions"
@@ -265,10 +274,14 @@ function share() {
               >
             </template>
             <template v-else-if="submitted">
-              <van-button block type="primary" @click="focusResults">查看场次结果</van-button>
+              <van-button block class="member-action" type="primary" @click="focusResults"
+                >查看场次结果</van-button
+              >
             </template>
             <template v-else-if="data.result?.status === 'cancelled' && registrationMessage">
-              <van-button block type="primary" to="/my/activities">查看我的活动记录</van-button>
+              <van-button block class="member-action" type="primary" to="/my/activities"
+                >查看我的活动记录</van-button
+              >
             </template>
             <template v-else>
               <p v-if="registrationMessage" class="notice">{{ registrationMessage }}</p>
@@ -278,6 +291,7 @@ function share() {
               <van-button
                 v-if="invitation"
                 block
+                class="member-action"
                 type="primary"
                 :disabled="data.insurance.status !== 'eligible'"
                 :to="{ name: 'register-invitation', params: { activityId: id } }"
@@ -286,6 +300,7 @@ function share() {
               <van-button
                 v-if="data.activity.publicRegistrationOpen || (!h5 && !invitation)"
                 block
+                class="member-action"
                 :type="invitation ? 'default' : 'primary'"
                 :disabled="Boolean(registrationMessage) || data.insurance.status !== 'eligible'"
                 :to="{ name: 'register', params: { activityId: id } }"
@@ -305,12 +320,12 @@ function share() {
         </p>
         <div v-if="data.result" ref="results" tabindex="-1" class="detail-results">
           <registration-result
-            class="registration-relation"
+            class="registration-relation member-block"
             :result="data.result"
             :activity-sessions="data.activity.sessions"
           />
         </div>
-        <section class="panel schedule-panel">
+        <section class="panel schedule-panel member-block">
           <div class="section-heading">
             <h2>场次与岗位</h2>
           </div>
@@ -325,12 +340,15 @@ function share() {
             </p>
           </div>
         </section>
-        <insurance-requirement-card :eligibility="data.insurance" :activity-id="id" />
-        <section class="panel requirements-panel">
+        <insurance-requirement-card
+          :eligibility="data.insurance"
+          :activity-id="id"
+          class="member-block"
+        />
+        <section class="panel requirements-panel member-block">
           <div class="section-heading">
             <h2>参与要求</h2>
           </div>
-          <p v-if="data.activity.summary" class="hero-summary">{{ data.activity.summary }}</p>
           <p class="long-text">{{ data.activity.description }}</p>
           <button class="text-button" @click="share">查看本站分享链接</button>
         </section>
@@ -356,17 +374,49 @@ function share() {
 </template>
 
 <style scoped>
-.detail-hero {
-  padding: var(--srvf-space-md);
-  gap: var(--srvf-space-xs);
+.activity-plan {
+  display: grid;
+  gap: 8px;
 }
-
-.detail-hero h1 {
-  max-width: none;
-  font-size: var(--srvf-text-xl);
-  overflow-wrap: anywhere;
+.activity-plan h2 {
+  font-size: 18px;
 }
-
+.detail-kicker {
+  justify-content: flex-start;
+  gap: 8px;
+}
+.detail-type {
+  color: var(--srvf-member-muted);
+}
+.hero-facts {
+  border: 0;
+}
+.hero-facts > div {
+  grid-template-columns: 66px minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 7px 0;
+  border-top: 1px solid var(--srvf-member-line);
+}
+.hero-facts dd {
+  color: var(--srvf-member-ink);
+}
+.hero-facts dt {
+  color: var(--srvf-member-muted);
+}
+.schedule-panel .session-row {
+  gap: 3px;
+  padding-top: 9px;
+}
+.schedule-panel .session-row + .session-row {
+  margin-top: 4px;
+}
+.schedule-panel .session-row h3 {
+  font-size: 16px;
+}
+.session-positions {
+  font-weight: 550;
+}
 .detail-primary {
   display: grid;
   gap: var(--srvf-space-xs);
@@ -394,7 +444,8 @@ function share() {
   padding: var(--srvf-space-xs);
   border-radius: var(--srvf-radius-control);
   background: var(--srvf-tint-info);
-  color: var(--srvf-navy);
+  color: var(--srvf-member-ink);
+  min-height: 44px;
   overflow-wrap: anywhere;
 }
 

@@ -1904,3 +1904,181 @@ h2 {
     box-shadow: none;
   }
 }
+
+.app-shell.has-tabs {
+  background: var(--srvf-bg-surface);
+  color: var(--srvf-member-ink);
+}
+.has-tabs .app-top {
+  border-bottom-color: var(--srvf-member-line);
+}
+.has-tabs .app-header {
+  height: 50px;
+  padding-inline: var(--srvf-member-gutter) calc(var(--srvf-member-gutter) - 6px);
+}
+.brand-sigil {
+  position: relative;
+  width: 23px;
+  height: 18px;
+  background: none;
+}
+.brand-sigil::before,
+.brand-sigil::after {
+  position: absolute;
+  top: 0;
+  left: 4px;
+  content: '';
+  width: 7px;
+  height: 18px;
+  background: var(--srvf-member-red);
+  transform: skew(-23deg);
+}
+.brand-sigil::after {
+  left: 13px;
+  top: 5px;
+  height: 13px;
+}
+.has-tabs .brand-wordmark {
+  color: var(--srvf-member-ink);
+  font:
+    italic 900 22px/1 Arial,
+    sans-serif;
+  letter-spacing: -1.8px;
+}
+.has-tabs .brand-wordmark span {
+  border-left: 1px solid var(--srvf-member-line);
+  padding-inline-start: 9px;
+  margin-inline-start: 9px;
+  font-style: normal;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+}
+.notices-link {
+  margin-inline-start: auto;
+  font-size: 21px;
+}
+.has-tabs .bottom-tabs {
+  border-top: 1px solid var(--srvf-member-line);
+  box-shadow: none;
+  --van-tabbar-height: 59px;
+  --van-tabbar-item-text-color: var(--srvf-member-muted);
+  --van-tabbar-item-active-color: var(--srvf-member-red);
+}
+.has-tabs .van-tabbar-item {
+  position: relative;
+}
+.has-tabs .van-tabbar-item__icon {
+  height: auto;
+  margin-bottom: 3px;
+  background: transparent;
+}
+.has-tabs .van-tabbar-item--active .van-tabbar-item__icon {
+  background: transparent;
+}
+.has-tabs .van-tabbar-item--active::before {
+  position: absolute;
+  inset: 0 auto auto;
+  width: 25px;
+  height: 2px;
+  content: '';
+  background: currentColor;
+}
+.member-topline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 21px 0 16px;
+}
+.member-topline h1 {
+  color: var(--srvf-member-ink);
+  font-size: 29px;
+  line-height: 1.3;
+  letter-spacing: -0.055em;
+}
+.member-topline small {
+  color: var(--srvf-member-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.has-tabs .page {
+  padding-inline: var(--srvf-member-gutter);
+  padding-top: 0;
+}
+
+.app-shell:has(.member-detail-page) {
+  background: var(--srvf-bg-surface);
+  color: var(--srvf-member-ink);
+}
+.app-shell:has(.member-detail-page) .app-top {
+  border-bottom-color: var(--srvf-member-line);
+}
+.app-shell:has(.member-detail-page) .app-header {
+  position: relative;
+  height: 50px;
+}
+.app-shell:has(.member-detail-page) .app-page-title {
+  position: absolute;
+  inset-inline-start: 50%;
+  max-width: calc(100% - 110px);
+  transform: translateX(-50%);
+}
+.page.member-detail-page {
+  padding-inline: var(--srvf-member-gutter);
+  padding-top: 0;
+  gap: 16px;
+}
+.member-detail-head {
+  display: grid;
+  gap: 7px;
+  padding: 21px 0 16px;
+  border-bottom: 1px solid var(--srvf-member-line);
+}
+.member-detail-head h1 {
+  color: var(--srvf-member-ink);
+  font-size: 29px;
+  font-weight: 750;
+  line-height: 1.27;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+.member-detail-head p,
+.member-detail-meta {
+  color: var(--srvf-member-muted);
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.member-detail-page .member-block {
+  padding: 13px 0 0;
+  border: 0;
+  border-top: 1px solid var(--srvf-member-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  gap: 8px;
+}
+.member-block h2 {
+  font-size: 18px;
+}
+.member-detail-page .member-action {
+  min-height: 46px;
+  border-radius: 7px;
+  font-size: 16px;
+  font-weight: 650;
+  --van-button-primary-background: var(--srvf-member-red);
+  --van-button-primary-border-color: var(--srvf-member-red);
+}
+.member-detail-page .status-badge {
+  min-height: 0;
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 4px;
+  color: var(--srvf-member-muted);
+  background: var(--srvf-member-badge);
+}
+.member-detail-page .status-badge[data-tone='success'] {
+  color: var(--srvf-member-green);
+  background: var(--srvf-member-mint);
+}

@@ -221,14 +221,20 @@ const example = mock
   : undefined;
 </script>
 <template>
-  <div class="page attendance-page">
+  <div class="page member-detail-page attendance-page">
     <page-state :loading="loading" :error="error" @retry="load"
       ><template v-if="data"
-        ><div class="page-intro onsite-intro">
-          <h1>{{ data.activity.title }}</h1>
+        ><div class="member-detail-head onsite-intro">
           <p>{{ data.session.name ?? '场次名称暂不可读' }}</p>
+          <h1>{{ data.activity.title }}</h1>
+          <p v-if="'startAt' in data.session">
+            {{ beijing(data.session.startAt) }} 至 {{ beijing(data.session.endAt) }}
+          </p>
+          <p v-if="'location' in data.session && data.session.location">
+            {{ data.session.location }}
+          </p>
         </div>
-        <section class="panel attendance-status" :data-present="data.state.present">
+        <section class="attendance-status" :data-present="data.state.present">
           <h2 v-if="receipt?.action === 'check_out' && !data.state.present">已签退</h2>
           <h2 v-else>
             {{ data.state.present ? (mock ? '当前在场（演示）' : '当前在场') : '当前不在场' }}
@@ -262,17 +268,35 @@ const example = mock
           :disabled="busy || unknown || scanBlocked"
           :label="`扫描场次${actionName}码`"
           @recognized="scan" />
-        <div v-if="receipt" class="panel receipt-panel" role="status">
+        <div v-if="receipt" class="receipt-panel member-block" role="status">
           <h2>
             {{ receipt.action === 'check_in' ? '签到' : '签退' }}已记录{{ mock ? '（演示）' : '' }}
           </h2>
           <p>{{ receipt.message }}</p>
           <p class="muted">{{ beijing(receipt.at) }}</p>
         </div>
-        <div v-if="hasPastAttendance" class="panel attendance-status">
-          <p>本场有考勤记录，正式时长以参与记录为准。</p>
-          <router-link to="/my/participation">查看参与记录</router-link>
-        </div>
+        <section class="member-block attendance-progress" aria-labelledby="attendance-progress">
+          <h2 id="attendance-progress">本场进度</h2>
+          <ol>
+            <li :data-reached="data.state.present || hasPastAttendance">
+              <strong>{{ data.state.present ? '已签到' : '签到' }}</strong>
+              <p v-if="receipt?.action === 'check_in'">{{ beijing(receipt.at) }}</p>
+              <p v-else-if="!data.state.present && !hasPastAttendance">到场后扫本场签到码。</p>
+            </li>
+            <li :data-reached="receipt?.action === 'check_out'">
+              <strong>{{ receipt?.action === 'check_out' ? '已签退' : '签退' }}</strong>
+              <p v-if="receipt?.action === 'check_out'">{{ beijing(receipt.at) }}</p>
+              <p v-else-if="wait">最早 {{ earliestCheckout }}。</p>
+            </li>
+            <li>
+              <strong>工时认定</strong>
+              <p v-if="hasPastAttendance">本场有考勤记录，正式时长以参与记录为准。</p>
+              <router-link v-if="hasPastAttendance" class="text-button" to="/my/participation"
+                >查看参与记录</router-link
+              >
+            </li>
+          </ol>
+        </section>
         <div class="attendance-secondary">
           <button class="text-button" :disabled="busy" @click="load">重新读取考勤状态</button>
           <button class="text-button member-code-link" :disabled="memberLoading" @click="member">
@@ -296,41 +320,121 @@ const example = mock
 
 <style scoped>
 .attendance-page {
-  gap: var(--srvf-space-xs);
+  gap: 12px;
 }
-
 .onsite-intro {
-  gap: var(--srvf-space-xxs);
-  padding-block: var(--srvf-space-xs);
+  gap: 4px;
 }
-
-.onsite-intro h1 {
-  font-size: var(--srvf-text-xl);
-  line-height: 1.24;
-  overflow-wrap: anywhere;
+.onsite-intro > p:first-child {
+  font-weight: 650;
 }
-
-.onsite-intro p:last-child {
-  color: var(--srvf-fg-muted);
+.attendance-status {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 7px;
+  background: var(--srvf-member-field);
 }
-
-.attendance-status,
-.onsite-scanner {
-  padding-block: var(--srvf-space-sm);
-  gap: var(--srvf-space-xs);
+.attendance-status[data-present='true'] {
+  background: var(--srvf-member-mint);
+  color: var(--srvf-member-green);
 }
-
 .attendance-status h2 {
-  font-size: var(--srvf-text-xl);
+  font-size: 16px;
 }
-
+.attendance-status p {
+  font-size: 13px;
+}
 .attendance-status > .van-button {
   justify-self: start;
 }
-
+.onsite-scanner {
+  padding: 0 0 12px;
+  border: 0;
+  border-bottom: 1px solid var(--srvf-member-line);
+  border-radius: 0;
+  box-shadow: none;
+  gap: 8px;
+}
+.onsite-scanner :deep(.scanner-copy .section-label) {
+  display: none;
+}
+.onsite-scanner :deep(.scanner-copy h2) {
+  font-size: 18px;
+}
+.onsite-scanner :deep(.scanner-copy .help) {
+  font-size: 13px;
+}
+.onsite-scanner :deep(.scan-primary) {
+  min-height: 48px;
+  border-radius: 7px;
+  font-size: 16px;
+  --van-button-primary-background: var(--srvf-member-red);
+  --van-button-primary-border-color: var(--srvf-member-red);
+}
+.onsite-scanner :deep(.scan-secondary) {
+  padding-top: 2px;
+  border-top: 0;
+}
+.onsite-scanner :deep(.scan-secondary .field) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--srvf-navy);
+  font-size: 14px;
+  font-weight: 650;
+}
+.onsite-scanner :deep(.scan-secondary input[type='file']) {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.onsite-scanner :deep(.scan-secondary .field:focus-within) {
+  outline: 2px solid var(--srvf-navy);
+  outline-offset: 2px;
+}
+.onsite-scanner :deep(.scan-secondary .field:has(input:disabled)) {
+  color: var(--srvf-member-muted);
+}
+.attendance-progress ol {
+  padding: 0;
+  margin: 10px 0 0;
+  list-style: none;
+}
+.attendance-progress li {
+  position: relative;
+  margin-inline-start: 5px;
+  padding: 0 0 12px 16px;
+  border-inline-start: 1px solid var(--srvf-member-line);
+}
+.attendance-progress li::before {
+  content: '';
+  position: absolute;
+  inset: 6px auto auto -5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--srvf-bg-surface);
+  border: 1px solid var(--srvf-member-muted);
+}
+.attendance-progress li[data-reached='true']::before {
+  background: var(--srvf-member-green);
+}
+.attendance-progress li:last-child {
+  border-color: transparent;
+  padding-bottom: 0;
+}
+.attendance-progress li p {
+  font-size: 13px;
+  color: var(--srvf-member-muted);
+}
 .attendance-secondary {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 var(--srvf-space-sm);
+  gap: 0 12px;
 }
 </style>

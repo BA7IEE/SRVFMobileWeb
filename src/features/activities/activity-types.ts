@@ -43,5 +43,5 @@ export const activityTypes = new Map([
 ]);
 
 export function activityTypeLabel(code: string) {
-  return activityTypes.get(code) ?? code;
+  return code === 'hiking' ? '徒步' : (activityTypes.get(code) ?? code);
 }

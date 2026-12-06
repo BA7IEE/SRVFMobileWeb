@@ -149,7 +149,225 @@ function pending<T>() {
   });
   return { promise, resolve };
 }
+it('本人账本按活动关联标题，查看详情以正式分录的场次 ID 取名', async () => {
+  const session = fixture.data.sessions[1]!;
+  const entry = {
+    entryKey: 'ledger/volunteer/entry',
+    activityId: activity,
+    sessionId: session.id,
+    entryTypeCode: 'service_credit',
+    ledgerDate: '2026-12-05',
+    serviceHoursDelta: 0.52,
+    recognizedPointsDelta: 0,
+    creditedPointsDelta: 0,
+    cappedOutPointsDelta: 0,
+  };
+  const t = new FakeTransport([
+    page([entry]),
+    page([
+      {
+        activityId: activity,
+        title,
+        activityTypeCode: fixture.data.activityTypeCode,
+        statusCode: 'published',
+        startAt,
+        endAt,
+        location: '集合点',
+        myRegistrationId: registration,
+        myRegistrationStatusCode: 'pass',
+        myRegisteredAt: startAt,
+      },
+    ]),
+    page([
+      {
+        ...entry,
+        attendanceSegments: [
+          {
+            checkInAt: '2026-12-05T05:09:38.419Z',
+            checkOutAt: '2026-12-05T05:40:40.167Z',
+            closeKind: 'check_out',
+          },
+        ],
+      },
+    ]),
+    ok(fixture.data),
+  ]);
+  connectMember(
+    ports,
+    createWire(t, () => 'synthetic'),
+  );
+  const records = await ports.participation.listRecords();
+  expect(records).toMatchObject([
+    {
+      title,
+      activityId: activity,
+      ledgerDate: '2026-12-05',
+      hours: '0.52',
+      entryTypeCode: 'service_credit',
+    },
+  ]);
+  const selected = await ports.participation.getRecordDetail(entry.entryKey, activity);
+  expect(selected).toMatchObject({
+    session: session.name,
+    activityDetailsAvailable: true,
+    hours: '0.52',
+  });
+  expect(selected.attendanceSegments).toEqual([
+    {
+      checkInAt: '2026-12-05T05:09:38.419Z',
+      checkOutAt: '2026-12-05T05:40:40.167Z',
+      closeKind: 'check_out',
+    },
+  ]);
+  expect(t.requests[2]?.path).toContain('activityId=' + activity);
+  expect(t.requests[2]?.path).toContain('entryKey=' + encodeURIComponent(entry.entryKey));
+  expect(t.requests.every((request) => request.method === 'GET')).toBe(true);
+});
+
 describe('我的活动逐场读回', () => {
+  it.each([true, false])('详情取消，展开及收起跳过该报名，另有有效记录：%s', async (hasOther) => {
+    const start = new Date(Date.now() + 60000).toISOString();
+    const end = new Date(Date.now() + 7200000).toISOString();
+    const t = new FakeTransport([
+      page(
+        [
+          {
+            activityId: activity,
+            title,
+            activityTypeCode: fixture.data.activityTypeCode,
+            statusCode: 'published',
+            startAt: start,
+            endAt: end,
+            location: '集合点',
+            myRegistrationId: registration,
+            myRegistrationStatusCode: 'pending',
+            myRegisteredAt: start,
+          },
+          {
+            activityId: 'second-activity',
+            title: '另一项活动',
+            activityTypeCode: fixture.data.activityTypeCode,
+            statusCode: 'published',
+            startAt: end,
+            endAt: new Date(Date.parse(end) + 60000).toISOString(),
+            location: '集合点',
+            myRegistrationId: 'second-registration',
+            myRegistrationStatusCode: 'pass',
+            myRegisteredAt: start,
+          },
+        ].slice(0, hasOther ? 2 : 1),
+      ),
+      ok({ ...ownRow, statusCode: 'cancelled', sessionResults: [] }),
+    ]);
+    connectMember(
+      ports,
+      createWire(t, () => 'synthetic'),
+    );
+    wrapper = mount(MyActivitiesPage, {
+      global: {
+        stubs: {
+          RouterLink: { props: ['to'], template: '<a><slot /></a>' },
+          ActivityFeedbackPanel: true,
+        },
+      },
+    });
+    await flushPromises();
+    expect(wrapper.get('.next-duty .duty-title').text()).toBe(title);
+    for (const action of ['展开场次结果', '收起场次结果']) {
+      await findButton(action)!.trigger('click');
+      await flushPromises();
+      if (hasOther) expect(wrapper.get('.next-duty .duty-title').text()).toBe('另一项活动');
+      else expect(wrapper.find('.next-duty').exists()).toBe(false);
+      expect(t.requests).toHaveLength(2);
+    }
+  });
+  it.each([10, 60])('开场前 %i 分钟可查询本人考勤状态，不推断窗口', async (minutes) => {
+    const start = new Date(Date.now() + minutes * 60000).toISOString();
+    const end = new Date(Date.now() + 7200000).toISOString();
+    const session = { ...fixture.data.sessions[0]!, startAt: start, endAt: end };
+    const t = new FakeTransport([
+      page([
+        {
+          activityId: activity,
+          title,
+          activityTypeCode: fixture.data.activityTypeCode,
+          statusCode: 'published',
+          startAt: start,
+          endAt: end,
+          location: '集合点',
+          myRegistrationId: registration,
+          myRegistrationStatusCode: 'pending',
+          myRegisteredAt: start,
+        },
+        {
+          activityId: 'second-activity',
+          title: '另一项活动',
+          activityTypeCode: fixture.data.activityTypeCode,
+          statusCode: 'published',
+          startAt: end,
+          endAt: new Date(Date.parse(end) + 60000).toISOString(),
+          location: '集合点',
+          myRegistrationId: 'second-registration',
+          myRegistrationStatusCode: 'pass',
+          myRegisteredAt: start,
+        },
+      ]),
+      ok({
+        ...ownRow,
+        statusCode: 'pass',
+        sessionResults: [
+          { sessionId: session.id, statusCode: 'allocated' },
+          { sessionId: 'unresolved-private-key', statusCode: 'allocated' },
+        ],
+      }),
+      projectionUnavailable,
+      ok({
+        ...ownRow,
+        statusCode: 'pass',
+        sessionResults: [
+          { sessionId: session.id, statusCode: 'allocated' },
+          { sessionId: 'unresolved-private-key', statusCode: 'allocated' },
+        ],
+      }),
+      ok({ ...fixture.data, startAt: start, endAt: end, sessions: [session] }),
+      ok({
+        ...ownRow,
+        id: 'second-registration',
+        activityId: 'second-activity',
+        statusCode: 'pass',
+      }),
+    ]);
+    connectMember(
+      ports,
+      createWire(t, () => 'synthetic'),
+    );
+    wrapper = mount(MyActivitiesPage, {
+      global: {
+        stubs: {
+          RouterLink: { props: ['to'], template: '<a><slot /></a>' },
+          ActivityFeedbackPanel: true,
+        },
+      },
+    });
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('查看本场考勤状态');
+    await findButton('展开场次结果')!.trigger('click');
+    await flushPromises();
+    expect(wrapper.findAll('a').filter((a) => a.text() === '查看本场考勤状态')).toHaveLength(2);
+    expect(wrapper.text()).toContain('场次资料读取失败');
+    expect(wrapper.text()).not.toContain('场次名称未提供');
+    await findButton('重新读取场次资料')!.trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('场次资料读取失败');
+    expect(wrapper.text()).toContain('场次名称未提供');
+    expect(wrapper.text()).not.toContain('unresolved-private-key');
+    await findButton(minutes === 10 ? '收起场次结果' : '展开场次结果')!.trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('报名已通过');
+    expect(wrapper.text()).not.toContain('待审核');
+    expect(wrapper.findAll('.result-session')).toHaveLength(0);
+    expect(t.requests).toHaveLength(minutes === 10 ? 5 : 6);
+  });
   it('按需查询结束活动的本人报名，只显示返回的场次及其三态', async () => {
     const [morning, afternoon, evening, other] = ['morning', 'afternoon', 'evening', 'other'].map(
       (id) => ({ ...fixture.data.sessions[0]!, id, name: `合成场次 ${id}` }),

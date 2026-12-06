@@ -40,7 +40,7 @@ it('记录说明读取失败可显式重试，不吞错误或显示成空记录'
   await flushPromises();
   await w
     .findAll('button')
-    .find((x) => x.text() === '查看记录说明')!
+    .find((x) => x.text() === '查看详情')!
     .trigger('click');
   await flushPromises();
   expect(w.get('#participation-detail [role="alert"]').text()).toContain('演示读取失败');
@@ -62,7 +62,7 @@ it('快速查看下一条、关闭或离页后，晚到的旧说明不覆盖当�
     .mockResolvedValueOnce({ ...record('b'), status: 'recognized' });
   const w = mount(ParticipationPage);
   await flushPromises();
-  const buttons = w.findAll('button').filter((x) => x.text() === '查看记录说明');
+  const buttons = w.findAll('button').filter((x) => x.text() === '查看详情');
   await buttons[0]!.trigger('click');
   await buttons[1]!.trigger('click');
   await flushPromises();
@@ -70,7 +70,7 @@ it('快速查看下一条、关闭或离页后，晚到的旧说明不覆盖当�
   await flushPromises();
   expect(w.get('#participation-detail').text()).toContain('演示活动 b');
   expect(w.get('#participation-detail').text()).toContain('当前为演示认定结果');
-  await w.get('#participation-detail .text-button').trigger('click');
+  await w.get('#participation-detail .record-close').trigger('click');
   expect(w.find('#participation-detail').exists()).toBe(false);
   w.unmount();
 });
@@ -83,5 +83,37 @@ it('显示本人参与账本且不再读取退役的考勤单', async () => {
   expect(w.text()).toContain('演示活动 a');
   expect(context.readRetiredRecords).not.toHaveBeenCalled();
   expect(w.text()).not.toContain('审核通过的考勤记录');
+  w.unmount();
+});
+
+it('工时详情显示同一笔入账的签到、签退与实际出勤间隔', async () => {
+  context.getRecordDetail.mockResolvedValue({
+    ...record('a'),
+    status: 'recognized',
+    source: 'official-ledger',
+    entryTypeCode: 'service_credit',
+    hours: '0.52',
+    attendanceSegments: [
+      {
+        checkInAt: '2026-12-05T05:09:38.419Z',
+        checkOutAt: '2026-12-05T05:40:40.167Z',
+        closeKind: 'check_out',
+      },
+    ],
+  });
+  const w = mount(ParticipationPage);
+  await flushPromises();
+  await w
+    .findAll('button')
+    .find((button) => button.text() === '查看详情')!
+    .trigger('click');
+  await flushPromises();
+  const detail = w.get('#participation-detail').text();
+  expect(detail).toContain('签到时间');
+  expect(detail).toContain('13:09:38');
+  expect(detail).toContain('签退时间');
+  expect(detail).toContain('13:40:40');
+  expect(detail).toContain('31 分 1 秒');
+  expect(detail).toContain('0.52 小时');
   w.unmount();
 });

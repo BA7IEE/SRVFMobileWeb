@@ -1,5 +1,10 @@
 import type { Ports } from '../ports';
-import type { ActivityListItem, RegistrationResult, SelfInsurance } from '../models';
+import type {
+  ActivityListItem,
+  ParticipationRecord,
+  RegistrationResult,
+  SelfInsurance,
+} from '../models';
 import { createWire } from '../wire/operations';
 import { activityRegistrationForm } from '../wire/activity';
 import {
@@ -170,8 +175,10 @@ export function connectMember(
       throw fail('contract-mismatch', '报名详情与当前活动不一致');
     return detail;
   }
-  ports.registrations.getSessionResults = async (registrationId, activityId) =>
-    (await ownDetail(registrationId, activityId)).sessionResults;
+  ports.registrations.getSessionResults = async (registrationId, activityId) => {
+    const detail = await ownDetail(registrationId, activityId);
+    return { serverStatus: detail.statusCode, sessionResults: detail.sessionResults };
+  };
   async function withSessionResults(
     row: RegistrationResult,
     assertIdentity: () => void,
@@ -330,28 +337,76 @@ export function connectMember(
     getFeedback: wire.getFeedback,
     submitFeedback: wire.submitFeedback,
   };
-  ports.participation.listRecords = async () => {
-    const rows = [];
+  type LedgerRow = Awaited<ReturnType<typeof wire.ledger>>['items'][number];
+  async function readLedger(activityId?: string, entryId?: string, filterByEntry = false) {
+    const rows: LedgerRow[] = [];
     for (let page = 1; ; page++) {
-      const ledger = await wire.ledger(undefined, page);
+      const ledger = await wire.ledger(activityId, page, filterByEntry ? entryId : undefined);
       if (ledger.page !== page) throw fail('contract-mismatch', '参与账本分页回执不一致');
-      rows.push(
-        ...ledger.items.map((r) => ({
-          id: r.entryKey,
-          title: '参与账本',
-          session: r.ledgerDate,
-          status: 'recognized' as const,
-          hours: String(r.serviceHoursDelta),
-          points: String(r.creditedPointsDelta),
-          historical: false,
-        })),
-      );
+      if (activityId && ledger.items.some((row) => row.activityId !== activityId))
+        throw fail('contract-mismatch', '账本回执与当前活动不一致');
+      if (filterByEntry && ledger.items.some((row) => row.entryKey !== entryId))
+        throw fail('contract-mismatch', '账本回执与当前分录不一致');
+      rows.push(...ledger.items);
+      if (entryId && ledger.items.some((row) => row.entryKey === entryId)) return rows;
       if (ledger.page * ledger.pageSize >= ledger.total || !ledger.items.length) return rows;
     }
+  }
+  function ledgerRecord(
+    row: LedgerRow,
+    title?: string,
+    activity?: Awaited<ReturnType<typeof wire.getActivity>>,
+  ): ParticipationRecord {
+    const match = activity?.id === row.activityId ? activity : undefined;
+    return {
+      id: row.entryKey,
+      title: match?.title ?? title ?? '活动名称暂不可读',
+      session: match?.sessions.find((session) => session.id === row.sessionId)?.name ?? '',
+      activityId: row.activityId,
+      activityDetailsAvailable: Boolean(match),
+      ledgerDate: row.ledgerDate,
+      entryTypeCode: row.entryTypeCode,
+      attendanceSegments: row.attendanceSegments,
+      status: 'recognized',
+      hours: String(row.serviceHoursDelta),
+      points: String(row.creditedPointsDelta),
+      historical: match?.phase === 'ended',
+    };
+  }
+  ports.participation.listRecords = async () => {
+    const assertIdentity = captureIdentity();
+    const rows = await readLedger();
+    assertIdentity();
+    if (!rows.length) return [];
+    const ownActivities = await ports.registrations.getMyActivities().catch(() => []);
+    assertIdentity();
+    const titles = new Map(ownActivities.map((activity) => [activity.activityId, activity.title]));
+    const missing = [...new Set(rows.map((row) => row.activityId))].filter((id) => !titles.has(id));
+    for (let index = 0; index < missing.length; index += 4) {
+      const activities = await Promise.all(
+        missing.slice(index, index + 4).map(async (id) => {
+          const activity = await wire.getActivity(id).catch(() => undefined);
+          return activity?.id === id ? activity : undefined;
+        }),
+      );
+      assertIdentity();
+      for (const activity of activities) if (activity) titles.set(activity.id, activity.title);
+    }
+    return rows.map((row) => ledgerRecord(row, titles.get(row.activityId)));
   };
-  ports.participation.getRecordDetail = async (id) => {
-    const r = (await ports.participation.listRecords()).find((row) => row.id === id);
-    if (!r) throw fail('not-found', '未找到本人账本记录');
-    return r;
+  ports.participation.getRecordDetail = async (id, activityId) => {
+    const assertIdentity = captureIdentity();
+    // Old API versions reject the new detail filter. Keep the existing record readable.
+    const rows = await readLedger(activityId, id, true).catch((error) => {
+      if (appError(error).kind !== 'validation') throw error;
+      assertIdentity();
+      return readLedger(activityId, id);
+    });
+    const row = rows.find((entry) => entry.entryKey === id);
+    assertIdentity();
+    if (!row) throw fail('not-found', '未找到本人账本记录');
+    const activity = await wire.getActivity(row.activityId).catch(() => undefined);
+    assertIdentity();
+    return ledgerRecord(row, undefined, activity);
   };
 }

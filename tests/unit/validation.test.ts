@@ -55,6 +55,8 @@ describe('输入、日期与返回目标', () => {
     expect(safeTarget('/activities/act-open/register')).toBe('/activities/act-open/register');
     expect(safeTarget('/my/contents/content-demo')).toBe('/my/contents/content-demo');
     expect(safeTarget('/my/team-join')).toBe('/my/team-join');
+    expect(safeTarget(undefined)).toBe('/my/activities');
+    expect(safeTarget('/managed/work')).toBe('/managed/work');
     expect(safeTarget('/my/notices')).toBe('/my/notices');
   });
   it('没有站内历史时不把登录页或外链当成可返回记录', () => {

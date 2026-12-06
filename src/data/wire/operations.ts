@@ -481,21 +481,43 @@ export function createWire(
         ledgerTotals: ledgerTotals(o.ledgerTotals),
       };
     },
-    async ledger(a?: string, pageNumber = 1) {
+    async ledger(a?: string, pageNumber = 1, entryKey?: string) {
       return page(
         await json({
           method: 'GET',
           path:
             '/api/app/v1/my/participation-ledger' +
-            query({ activityId: a, page: integer(pageNumber, 1), pageSize: 20 }),
+            query({ activityId: a, entryKey, page: integer(pageNumber, 1), pageSize: 20 }),
           retry: 'safe-read',
         }),
         (item) => {
           const o = object(item);
           if (!validDate(o.ledgerDate)) throw fail('contract-mismatch', '账本业务日无效');
+          const attendanceSegments =
+            o.attendanceSegments === undefined
+              ? undefined
+              : array(o.attendanceSegments).map((value) => {
+                  const row = object(value);
+                  const checkInAt = iso(row.checkInAt);
+                  const checkOutAt = iso(row.checkOutAt);
+                  if (Date.parse(checkOutAt) < Date.parse(checkInAt))
+                    throw fail('contract-mismatch', '出勤结束早于签到');
+                  return {
+                    checkInAt,
+                    checkOutAt,
+                    closeKind: enumValue(row.closeKind, [
+                      'check_out',
+                      'early_departure_close',
+                      'adjusted',
+                    ]),
+                  };
+                });
           return {
+            attendanceSegments,
             entryKey: text(o.entryKey),
-            activityId: text(o.activityId),
+            activityId: pathId(text(o.activityId)),
+            sessionId: pathId(text(o.sessionId)),
+            entryTypeCode: text(o.entryTypeCode),
             ledgerDate: o.ledgerDate,
             serviceHoursDelta: finite(o.serviceHoursDelta),
             recognizedPointsDelta: finite(o.recognizedPointsDelta),
