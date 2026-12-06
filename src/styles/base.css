@@ -2015,7 +2015,14 @@ h2 {
   border-bottom-color: var(--srvf-member-line);
 }
 .app-shell:has(.member-detail-page) .app-header {
+  position: relative;
   height: 50px;
+}
+.app-shell:has(.member-detail-page) .app-page-title {
+  position: absolute;
+  inset-inline-start: 50%;
+  max-width: calc(100% - 110px);
+  transform: translateX(-50%);
 }
 .page.member-detail-page {
   padding-inline: var(--srvf-member-gutter);

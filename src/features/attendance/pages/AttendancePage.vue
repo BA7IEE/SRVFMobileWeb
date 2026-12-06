@@ -376,6 +376,30 @@ const example = mock
   padding-top: 2px;
   border-top: 0;
 }
+.onsite-scanner :deep(.scan-secondary .field) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--srvf-navy);
+  font-size: 14px;
+  font-weight: 650;
+}
+.onsite-scanner :deep(.scan-secondary input[type='file']) {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.onsite-scanner :deep(.scan-secondary .field:focus-within) {
+  outline: 2px solid var(--srvf-navy);
+  outline-offset: 2px;
+}
+.onsite-scanner :deep(.scan-secondary .field:has(input:disabled)) {
+  color: var(--srvf-member-muted);
+}
 .attendance-progress ol {
   padding: 0;
   margin: 10px 0 0;
