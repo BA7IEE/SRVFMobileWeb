@@ -269,8 +269,8 @@ function share() {
               </ul>
             </template>
             <template v-else-if="historical">
-              <van-button v-if="data.result" block type="primary" to="/my/participation"
-                >查看参与记录</van-button
+              <van-button v-if="data.result" block type="primary" to="/my/activities"
+                >查看我的活动记录</van-button
               >
             </template>
             <template v-else-if="submitted">
