@@ -209,7 +209,9 @@ test('13个主页面：三种职责下等待业务内容，末条记录和主要
     page.getByRole('heading', { name: '正式认定汇总（演示）', exact: true }),
   ).toBeVisible();
   const lastRecord = page.getByRole('button', { name: '查看详情', exact: true }).last();
-  await lastRecord.scrollIntoViewIfNeeded();
+  await lastRecord.evaluate((element) =>
+    element.scrollIntoView({ block: 'center', inline: 'nearest' }),
+  );
   await expect(lastRecord).toBeInViewport({ ratio: 1 });
   await lastRecord.click();
   await expect(page.getByRole('button', { name: '关闭详情', exact: true })).toBeVisible();
